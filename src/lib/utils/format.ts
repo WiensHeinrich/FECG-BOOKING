@@ -41,6 +41,36 @@ export function formatDateTime(date: string | Date): string {
   });
 }
 
+// Zeitpunkt in deutscher Zeit, z. B. "10. Januar 2027, 15:00 Uhr"
+export function formatDateTimeLong(date: string | Date): string {
+  const time = new Date(date).toLocaleTimeString("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Berlin",
+  });
+  return `${formatDateBerlin(date)}, ${time} Uhr`;
+}
+
+function berlinOffsetMs(time: number): number {
+  const berlin = new Date(time).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" });
+  return new Date(`${berlin.replace(" ", "T")}Z`).getTime() - Math.floor(time / 1000) * 1000;
+}
+
+// Wert für <input type="datetime-local"> in deutscher Zeit, unabhängig von der Zeitzone des Geräts
+export function toBerlinInputValue(date: string | Date): string {
+  const time = new Date(date).getTime();
+  return new Date(time + berlinOffsetMs(time)).toISOString().slice(0, 16);
+}
+
+// Umkehrung von toBerlinInputValue: Eingabe in deutscher Zeit als ISO-Zeitpunkt
+export function berlinInputToIso(value: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return undefined;
+  const asUtc = new Date(`${value.slice(0, 16)}:00Z`).getTime();
+  if (Number.isNaN(asUtc)) return undefined;
+  const guess = asUtc - berlinOffsetMs(asUtc);
+  return new Date(asUtc - berlinOffsetMs(guess)).toISOString();
+}
+
 export function formatTimeUntil(date: string | Date): string {
   return formatDistanceToNow(new Date(date), { locale: de, addSuffix: true });
 }

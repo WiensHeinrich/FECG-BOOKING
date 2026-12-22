@@ -10,6 +10,7 @@ import { updateEventSettings } from "@/lib/actions/admin";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { berlinInputToIso, formatDateTimeLong, toBerlinInputValue } from "@/lib/utils/format";
 import type { Event } from "@/lib/types/database";
 
 function parseAmount(value: FormDataEntryValue | null): number | undefined {
@@ -22,12 +23,6 @@ function parseWhole(value: FormDataEntryValue | null): number | undefined {
   if (value === null || value === "") return undefined;
   const n = Number(value);
   return Number.isInteger(n) && n >= 0 ? n : undefined;
-}
-
-function toDateTimeLocalValue(value: string) {
-  const date = new Date(value);
-  const timezoneOffset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - timezoneOffset).toISOString().slice(0, 16);
 }
 
 export default function EinstellungenPage() {
@@ -53,10 +48,19 @@ export default function EinstellungenPage() {
     e.preventDefault();
     if (!event) return;
 
-    setSaving(true);
     const form = new FormData(e.currentTarget);
-    const registrationStart = form.get("registration_start") as string;
-    const registrationEnd = form.get("registration_end") as string;
+    const registrationStart = berlinInputToIso(String(form.get("registration_start") ?? ""));
+    const registrationEnd = berlinInputToIso(String(form.get("registration_end") ?? ""));
+    if (!registrationStart || !registrationEnd) {
+      toast.error("Bitte Datum und Uhrzeit für Beginn und Ende der Anmeldung angeben.");
+      return;
+    }
+    if (registrationEnd <= registrationStart) {
+      toast.error("Das Ende der Anmeldung muss nach dem Beginn liegen.");
+      return;
+    }
+
+    setSaving(true);
 
     const result = await updateEventSettings(event.id, {
       title: form.get("title") as string,
@@ -65,12 +69,8 @@ export default function EinstellungenPage() {
       location_address: form.get("location_address") as string,
       start_date: form.get("start_date") as string,
       end_date: form.get("end_date") as string,
-      registration_start: registrationStart
-        ? new Date(registrationStart).toISOString()
-        : undefined,
-      registration_end: registrationEnd
-        ? new Date(registrationEnd).toISOString()
-        : undefined,
+      registration_start: registrationStart,
+      registration_end: registrationEnd,
       contact_email: form.get("contact_email") as string,
       contact_phone: form.get("contact_phone") as string,
       bank_account_holder: form.get("bank_account_holder") as string,
@@ -88,6 +88,7 @@ export default function EinstellungenPage() {
     if (result.error) {
       toast.error(result.error);
     } else {
+      setEvent({ ...event, registration_start: registrationStart, registration_end: registrationEnd });
       toast.success("Einstellungen gespeichert!");
     }
     setSaving(false);
@@ -101,6 +102,40 @@ export default function EinstellungenPage() {
       <h1 className="text-2xl font-bold">Einstellungen</h1>
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Anmeldezeitraum */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Start der Anmeldung</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              Gespeichert: Reservieren ist möglich ab {formatDateTimeLong(event.registration_start)} bis{" "}
+              {formatDateTimeLong(event.registration_end)}. Davor ist die Seite sichtbar, aber niemand kann
+              reservieren. Alle Uhrzeiten sind deutsche Zeit.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="registration_start">Anmeldung ab (Datum und Uhrzeit)</Label>
+              <Input
+                id="registration_start"
+                name="registration_start"
+                type="datetime-local"
+                required
+                defaultValue={toBerlinInputValue(event.registration_start)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="registration_end">Anmeldung bis (Datum und Uhrzeit)</Label>
+              <Input
+                id="registration_end"
+                name="registration_end"
+                type="datetime-local"
+                required
+                defaultValue={toBerlinInputValue(event.registration_end)}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Event-Details */}
         <Card>
           <CardHeader>
@@ -136,24 +171,6 @@ export default function EinstellungenPage() {
                 name="end_date"
                 type="date"
                 defaultValue={event.end_date}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="registration_start">Anmeldung ab</Label>
-              <Input
-                id="registration_start"
-                name="registration_start"
-                type="datetime-local"
-                defaultValue={toDateTimeLocalValue(event.registration_start)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="registration_end">Anmeldung bis</Label>
-              <Input
-                id="registration_end"
-                name="registration_end"
-                type="datetime-local"
-                defaultValue={toDateTimeLocalValue(event.registration_end)}
               />
             </div>
           </CardContent>

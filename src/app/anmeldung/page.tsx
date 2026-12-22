@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getActiveEvent } from "@/lib/queries/events";
 import { getAvailability, getHouseStatus, getHouseTypes } from "@/lib/queries/houses";
 import { BookingWizard } from "@/components/booking/booking-wizard";
 import { getRegistrationInfo } from "@/lib/utils/registration";
 import { ratesFromEvent } from "@/lib/utils/pricing";
-import { formatDateBerlin } from "@/lib/utils/format";
+import { formatDateTimeLong } from "@/lib/utils/format";
 import { PageHead } from "@/components/site/section";
 
 export const metadata: Metadata = {
@@ -34,12 +35,23 @@ export default async function AnmeldungPage({ searchParams }: Props) {
     return (
       <div className="site-container flex min-h-[60vh] items-center justify-center">
         <div className="max-w-[60ch] text-center">
-          <h1 className="page-title">Anmeldung nicht möglich</h1>
-          <p className="mt-3 text-muted-foreground">
-            {registration.status === "upcoming"
-              ? `Die Anmeldung startet am ${formatDateBerlin(event.registration_start)}.`
-              : "Die Anmeldefrist ist leider abgelaufen."}
-          </p>
+          {registration.status === "upcoming" ? (
+            <>
+              <h1 className="page-title">Bald geht es los</h1>
+              <p className="mt-3 text-muted-foreground">
+                Die Anmeldung startet am {formatDateTimeLong(event.registration_start)}. Schaut euch bis
+                dahin schon einmal die Häuser an und überlegt, wer mitkommt.
+              </p>
+              <Link href="/unterkuenfte" className="btn-primary mt-6">
+                Unterkünfte ansehen
+              </Link>
+            </>
+          ) : (
+            <>
+              <h1 className="page-title">Anmeldung nicht möglich</h1>
+              <p className="mt-3 text-muted-foreground">Die Anmeldefrist ist leider abgelaufen.</p>
+            </>
+          )}
         </div>
       </div>
     );

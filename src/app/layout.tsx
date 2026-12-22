@@ -3,9 +3,11 @@ import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { RegistrationNotice } from "@/components/layout/registration-notice";
 import { Toaster } from "@/components/ui/sonner";
 import { siteConfig } from "@/lib/config/site";
 import { getActiveEvent } from "@/lib/queries/events";
+import { getRegistrationInfo } from "@/lib/utils/registration";
 
 // Schriften werden beim Build geladen und von der eigenen Domain ausgeliefert (keine Anfrage an Google)
 const headingFont = Cormorant_Garamond({
@@ -61,12 +63,15 @@ export default async function RootLayout({
 }>) {
   const event = await getActiveEvent();
   const title = event?.title ?? siteConfig.name;
+  const startsAt =
+    event && getRegistrationInfo(event).status === "upcoming" ? event.registration_start : null;
 
   return (
     <html lang="de" className={`${headingFont.variable} ${bodyFont.variable}`}>
       <body className="font-sans antialiased">
         <div className="flex min-h-screen flex-col">
           <Header title={title} />
+          {startsAt && <RegistrationNotice startsAt={startsAt} />}
           <main className="flex-1">{children}</main>
           <Footer contactEmail={event?.contact_email ?? siteConfig.contactEmail} />
         </div>

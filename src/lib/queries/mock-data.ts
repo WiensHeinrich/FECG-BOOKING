@@ -13,7 +13,8 @@ export const mockEvent: Event = {
   location_url: "https://maps.google.com/?q=Dr.+Helmut-Junghans-Strasse+50,+78713+Schramberg-Sulgen",
   start_date: "2027-06-11",
   end_date: "2027-06-13",
-  registration_start: "2026-03-27T23:00:00Z",
+  // Nur für lokale Tests des Anmeldestarts überschreibbar
+  registration_start: process.env.MOCK_REGISTRATION_START ?? "2026-03-27T23:00:00Z",
   registration_end: "2027-06-08T21:59:59Z",
   reservation_validity_days: 14,
   bank_account_holder: "FECG Trossingen e.V.",
