@@ -6,6 +6,7 @@ import { BookingWizard } from "@/components/booking/booking-wizard";
 import { getRegistrationInfo } from "@/lib/utils/registration";
 import { ratesFromEvent } from "@/lib/utils/pricing";
 import { formatDateTimeLong } from "@/lib/utils/format";
+import { siteConfig } from "@/lib/config/site";
 import { PageHead } from "@/components/site/section";
 
 export const metadata: Metadata = {
@@ -85,6 +86,7 @@ export default async function AnmeldungPage({ searchParams }: Props) {
           availability={availability}
           houseStatus={houseStatus}
           reservationValidityDays={event.reservation_validity_days}
+          contactEmail={event.contact_email ?? siteConfig.contactEmail}
           rates={rates}
           initialHouseTypeId={initial?.id ?? null}
           initialHouseNumber={initial ? houseNumber : null}

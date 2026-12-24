@@ -31,6 +31,9 @@ import {
   type HelpAreaKey,
 } from "@/lib/config/help-areas";
 import { RulesContent } from "./rules-content";
+import { PrinciplesContent } from "./principles-content";
+import { PrivacyContent } from "./privacy-content";
+import { RulesPopup } from "./rules-popup";
 import { ProblemDialog, type FormProblem } from "./problem-dialog";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +46,7 @@ interface BookingWizardProps {
   /** Belegung je Haus für die feste Hauswahl, null = Hauswahl nicht verfügbar */
   houseStatus?: HouseStatus[] | null;
   reservationValidityDays: number;
+  contactEmail: string;
   rates: PricingRates;
   initialHouseTypeId?: string | null;
   /** im Lageplan gewähltes Haus (Hausnummer innerhalb der Unterkunftsart) */
@@ -78,6 +82,7 @@ export function BookingWizard({
   availability,
   houseStatus = null,
   reservationValidityDays,
+  contactEmail,
   rates,
   initialHouseTypeId = null,
   initialHouseNumber = null,
@@ -111,7 +116,11 @@ export function BookingWizard({
   });
   const [openGuests, setOpenGuests] = useState<Set<number>>(() => new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]));
   const [extraBeds, setExtraBeds] = useState(0);
-  const [rulesAccepted, setRulesAccepted] = useState(false);
+  // Drei getrennte Zustimmungen. Gespeichert wird wie bisher ein gemeinsamer Zeitpunkt (rules_accepted_at).
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [principlesAccepted, setPrinciplesAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const rulesAccepted = termsAccepted && principlesAccepted && privacyAccepted;
   const [error, setError] = useState<string | null>(
     initialHouse && !initialHouse.is_free
       ? `${initialHouse.label} ist leider schon vergeben. Wählt unter „Wunschhaus“ ein anderes Haus oder lasst euch eines zuteilen.`
@@ -448,7 +457,7 @@ export function BookingWizard({
     setError(null);
     if (!selectedType) return;
     if (!isSoldOut && !rulesAccepted) {
-      setError("Bitte akzeptiert die Teilnahmebedingungen.");
+      setError("Bitte bestätigt die Teilnahmebedingungen, die Grundsätze der Gemeindefreizeit und die Datenschutzhinweise.");
       return;
     }
     const guestPayload = effectiveGuests.map((g, i) => ({
@@ -1125,32 +1134,63 @@ export function BookingWizard({
 
                 {!isSoldOut && (
                   <>
-                    <details className="rounded-lg border border-border px-4 py-3 text-[15px]">
-                      <summary className="cursor-pointer font-semibold">Teilnahmebedingungen lesen</summary>
-                      <div className="mt-3 max-h-[320px] overflow-y-auto pr-2">
-                        <RulesContent reservationValidityDays={reservationValidityDays} />
-                      </div>
-                    </details>
-                    <label className="my-[14px] flex items-start gap-[9px] text-[15px]">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 h-[17px] w-[17px] shrink-0 accent-primary"
-                        checked={rulesAccepted}
-                        onChange={(e) => setRulesAccepted(e.target.checked)}
-                        required
-                      />
-                      <span>
-                        Ich akzeptiere die{" "}
-                        <Link href="/teilnahmebedingungen" target="_blank" className="text-link text-[15px]">
-                          Teilnahmebedingungen
-                        </Link>{" "}
-                        und habe die{" "}
-                        <Link href="/datenschutz" target="_blank" className="text-link text-[15px]">
-                          Datenschutzhinweise
-                        </Link>{" "}
-                        zur Kenntnis genommen.
-                      </span>
-                    </label>
+                    <fieldset className="my-[14px] space-y-[11px]" data-consents="">
+                      <legend className="sr-only">Zustimmungen</legend>
+                      <label className="flex items-start gap-[9px] text-[15px]">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-[17px] w-[17px] shrink-0 accent-primary"
+                          checked={termsAccepted}
+                          onChange={(e) => setTermsAccepted(e.target.checked)}
+                          data-consent="teilnahmebedingungen"
+                          required
+                        />
+                        <span>
+                          Ich akzeptiere die{" "}
+                          <RulesPopup title="Teilnahmebedingungen">
+                            <RulesContent reservationValidityDays={reservationValidityDays} />
+                          </RulesPopup>
+                          .
+                        </span>
+                      </label>
+                      <label className="flex items-start gap-[9px] text-[15px]">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-[17px] w-[17px] shrink-0 accent-primary"
+                          checked={principlesAccepted}
+                          onChange={(e) => setPrinciplesAccepted(e.target.checked)}
+                          data-consent="grundsaetze"
+                          required
+                        />
+                        <span>
+                          Ich akzeptiere die{" "}
+                          <RulesPopup title="Grundsätze der Gemeindefreizeit">
+                            <PrinciplesContent />
+                          </RulesPopup>{" "}
+                          und verpflichte mich, sie während der Freizeit einzuhalten.
+                        </span>
+                      </label>
+                      <label className="flex items-start gap-[9px] text-[15px]">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-[17px] w-[17px] shrink-0 accent-primary"
+                          checked={privacyAccepted}
+                          onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                          data-consent="datenschutz"
+                          required
+                        />
+                        <span>
+                          Ich akzeptiere die{" "}
+                          <RulesPopup title="Datenschutzhinweise">
+                            <PrivacyContent
+                              contactEmail={contactEmail}
+                              reservationValidityDays={reservationValidityDays}
+                            />
+                          </RulesPopup>{" "}
+                          und habe sie zur Kenntnis genommen.
+                        </span>
+                      </label>
+                    </fieldset>
                   </>
                 )}
 
