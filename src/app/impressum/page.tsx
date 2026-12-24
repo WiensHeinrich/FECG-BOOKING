@@ -20,7 +20,7 @@ export default async function ImpressumPage() {
           <div>
             <h2 className="text-[19px] font-semibold">Angaben gemäß § 5 DDG</h2>
             <p className="mt-2">
-              {siteConfig.churchLong}
+              {siteConfig.church}
               <br />
               {siteConfig.churchAddress.map((line) => (
                 <span key={line}>
@@ -33,9 +33,17 @@ export default async function ImpressumPage() {
 
           <div>
             <h2 className="text-[19px] font-semibold">Vertreten durch</h2>
-            <p className="mt-2 text-muted-foreground">
-              Den vertretungsberechtigten Vorstand des Vereins. Namen der Vorstandsmitglieder,
-              Registergericht und Vereinsregisternummer werden vor dem Start der Anmeldung ergänzt.
+            <p className="mt-2">Eduard Humann, 1. Vorsitzender</p>
+          </div>
+
+          <div>
+            <h2 className="text-[19px] font-semibold">Registereintrag</h2>
+            <p className="mt-2">
+              Eingetragen im Vereinsregister
+              <br />
+              Registergericht: Amtsgericht Stuttgart
+              <br />
+              Registernummer: VR 460261
             </p>
           </div>
 

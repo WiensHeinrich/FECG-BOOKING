@@ -1,7 +1,6 @@
 export const siteConfig = {
   name: "Gemeindefreizeit 2027",
   church: "FECG Trossingen e.V.",
-  churchLong: "Freie Evangeliums-Christengemeinde Trossingen e.V.",
   churchAddress: ["Ernst-Hohner-Straße 35/1", "78647 Trossingen"],
   slogan: "Gemeinsam. Glauben. Erleben.",
   description:

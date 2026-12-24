@@ -11,7 +11,7 @@ export function PrivacyContent({ contactEmail, reservationValidityDays }: Privac
     <div className="space-y-6 text-[16px] leading-relaxed">
       <Block title="Verantwortlicher">
         <p>
-          {siteConfig.churchLong}, {siteConfig.churchAddress.join(", ")}.
+          {siteConfig.church}, {siteConfig.churchAddress.join(", ")}.
           <br />
           E-Mail:{" "}
           <a href={`mailto:${contactEmail}`} className="text-link text-[16px]">
