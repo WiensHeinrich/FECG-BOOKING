@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { sendEmail } from "@/lib/email/send";
-import { cancellationEmail } from "@/lib/email/templates";
+import { cancellationEmail, emailLayout } from "@/lib/email/templates";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 
 async function hashToken(token: string): Promise<string> {
@@ -111,12 +111,11 @@ export async function publicCancelReservation(
   const adminMail = {
     to: ADMIN_EMAIL,
     subject: `Selbst-Stornierung: ${reservation.contact_first_name} — ${ht.house_type.name}`,
-    html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;">
-      <h2 style="color:#b45309;">Reservierung vom Gast storniert</h2>
+    html: emailLayout("Reservierung vom Gast storniert", `
       <p><strong>${escHtml(reservation.contact_first_name)}</strong> (${escHtml(reservation.contact_email)}) hat die Reservierung für <strong>${escHtml(ht.house_type.name)}</strong> selbst storniert.</p>
       <p><strong>Grund:</strong> ${escHtml(fullReason)}</p>
-      <p style="color:#666;font-size:13px;">Das Haus wurde automatisch wieder freigegeben.</p>
-    </div>`,
+      <p>Das Haus wurde automatisch wieder freigegeben.</p>
+    `),
   };
 
   // Versand nach der Antwort, aber sicher zu Ende geführt

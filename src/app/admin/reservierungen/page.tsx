@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/utils/format";
 import Link from "next/link";
-import { FileDown } from "lucide-react";
+import { Printer } from "lucide-react";
 import { DeleteReservationButton } from "@/components/admin/delete-reservation-button";
 import { ClickableRow } from "@/components/admin/clickable-row";
 
@@ -22,7 +22,7 @@ export default async function ReservierungenPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Reservierungen</h1>
         {reservations.length > 0 && (
           <a
@@ -30,8 +30,8 @@ export default async function ReservierungenPage() {
             target="_blank"
             className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
           >
-            <FileDown className="h-4 w-4" />
-            Zahlungsübersicht (PDF)
+            <Printer className="h-4 w-4" />
+            Zahlungsliste drucken
           </a>
         )}
       </div>

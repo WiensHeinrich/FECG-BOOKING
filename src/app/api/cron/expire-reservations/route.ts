@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/send";
-import { paymentReminderEmail } from "@/lib/email/templates";
+import { emailLayout, paymentReminderEmail } from "@/lib/email/templates";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 import { escapeHtml } from "@/lib/utils/html";
 
@@ -94,30 +94,28 @@ export async function GET(request: NextRequest) {
         const ht = r.house as unknown as { house_type: { name: string } };
         const expiryDate = new Date(r.expires_at).toLocaleDateString("de-DE");
         return `<tr>
-          <td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(r.contact_first_name)} ${escapeHtml(r.contact_last_name)}</td>
-          <td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(r.contact_email)}</td>
-          <td style="padding:6px;border-bottom:1px solid #eee;">${escapeHtml(ht.house_type.name)}</td>
-          <td style="padding:6px;border-bottom:1px solid #eee;">${expiryDate}</td>
+          <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${escapeHtml(r.contact_first_name)} ${escapeHtml(r.contact_last_name)}</td>
+          <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${escapeHtml(r.contact_email)}</td>
+          <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${escapeHtml(ht.house_type.name)}</td>
+          <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${expiryDate}</td>
         </tr>`;
       });
 
       await sendEmail({
         to: ADMIN_EMAIL,
         subject: `${overdueToNotify.length} überfällige Reservierung(en): Zahlung ausstehend`,
-        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;">
-          <h2 style="color:#b45309;">Überfällige Reservierungen</h2>
+        html: emailLayout("Überfällige Reservierungen", `
           <p>Die folgenden Reservierungen haben die Zahlungsfrist überschritten und wurden <strong>nicht automatisch storniert</strong>. Bitte prüfe den Zahlungseingang und storniere ggf. manuell im Admin-Dashboard.</p>
           <table style="width:100%;border-collapse:collapse;margin:16px 0;">
             <tr style="background:#e8f7fb;">
-              <th style="padding:8px;text-align:left;">Name</th>
-              <th style="padding:8px;text-align:left;">E-Mail</th>
-              <th style="padding:8px;text-align:left;">Unterkunft</th>
-              <th style="padding:8px;text-align:left;">Frist</th>
+              <th style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:8px;text-align:left;">Name</th>
+              <th style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:8px;text-align:left;">E-Mail</th>
+              <th style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:8px;text-align:left;">Unterkunft</th>
+              <th style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:8px;text-align:left;">Frist</th>
             </tr>
             ${lines.join("")}
           </table>
-          <p style="color:#666;font-size:13px;">FECG Trossingen e.V. · Gemeindefreizeit</p>
-        </div>`,
+        `),
       });
 
       // Flag setzen damit nicht nochmal benachrichtigt wird

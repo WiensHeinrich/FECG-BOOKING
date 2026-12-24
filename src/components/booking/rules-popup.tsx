@@ -32,15 +32,15 @@ export function RulesPopup({ title, children }: RulesPopupProps) {
         showCloseButton={false}
         aria-describedby={undefined}
         data-rules-popup=""
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl border-border bg-card p-0 sm:max-w-[640px]"
+        className="flex max-h-[84dvh] flex-col gap-0 overflow-hidden rounded-2xl border-border bg-card p-0 sm:max-w-[640px]"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3 wide:px-6">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-2 wide:px-6">
           <DialogTitle className="text-[20px] font-semibold leading-[1.3]">{title}</DialogTitle>
           <DialogClose
             aria-label="Schließen"
-            className="-mr-1.5 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            className="-mr-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground hover:bg-muted"
           >
-            <X className="h-[18px] w-[18px]" aria-hidden="true" />
+            <X className="h-[22px] w-[22px]" aria-hidden="true" />
           </DialogClose>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 wide:px-6" tabIndex={0}>

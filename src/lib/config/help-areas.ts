@@ -49,3 +49,21 @@ export function helpAreaLabels(keys: readonly string[] | null | undefined): stri
     .map((a) => a.label)
     .join(", ");
 }
+
+/** Bereiche, in die eingeteilt werden kann (ohne "Egal") */
+export const ASSIGNABLE_AREAS = HELP_AREAS.filter((a) => a.key !== HELP_ANY);
+
+/** Kurze Spaltentitel für die Einteilungstabelle in der Verwaltung */
+export const HELP_AREA_SHORT: Record<HelpAreaKey, string> = {
+  kueche: "Küche",
+  spuelen_tischdienst: "Spülen, Tische",
+  grillen: "Grillen",
+  kinderbetreuung: "Kinder betreuen",
+  kinderprogramm: "Kinder\u00ADprogramm",
+  spiele_sport: "Spiele, Sport",
+  musik: "Musik",
+  technik: "Technik",
+  aufbau_abbau: "Auf- und Abbau",
+  erste_hilfe: "Erste Hilfe",
+  egal: "Egal",
+};

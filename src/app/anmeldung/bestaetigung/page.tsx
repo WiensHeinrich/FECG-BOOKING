@@ -322,10 +322,12 @@ export default async function BestaetigungPage({ searchParams }: Props) {
             {reservation.status === "reserviert" && (
               <>
                 <Separator className="my-4" />
-                <PublicCancelButton
-                  reservationId={reservation.reservation_id}
-                  token={token!}
-                />
+                <div id="stornieren" className="scroll-mt-28">
+                  <PublicCancelButton
+                    reservationId={reservation.reservation_id}
+                    token={token!}
+                  />
+                </div>
               </>
             )}
           </CardContent>
