@@ -1199,7 +1199,8 @@ export function BookingWizard({
                               reservationValidityDays={reservationValidityDays}
                             />
                           </RulesPopup>{" "}
-                          und habe sie zur Kenntnis genommen.
+                          und bin einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie
+                          dort beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde.
                         </span>
                       </label>
                     </fieldset>

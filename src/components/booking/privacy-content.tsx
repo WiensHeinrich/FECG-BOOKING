@@ -42,6 +42,24 @@ export function PrivacyContent({ contactEmail, reservationValidityDays }: Privac
         </ul>
       </Block>
 
+      <Block title="Fotos und Videos">
+        <p>
+          Bei der Freizeit machen wir Fotos und Videos, zum Beispiel bei Spielen, beim Wandern oder am
+          Lagerfeuer. Wir zeigen sie in WhatsApp-Gruppen, im Gemeindebrief, auf der Webseite und in
+          sozialen Medien der Gemeinde. Mit dem Haken bei der Anmeldung gebt ihr dafür euer
+          Einverständnis (Art. 6 Abs. 1 lit. a DSGVO), und zwar für alle Personen, die ihr anmeldet.
+          Sprecht bitte vorher mit ihnen. Bei Kindern entscheiden die Eltern, Jugendliche ab 14 Jahren
+          sollen selbst zustimmen.
+        </p>
+        <p className="mt-3">
+          Das Einverständnis ist freiwillig. Wer nicht zu sehen sein möchte, schreibt uns eine kurze
+          E-Mail, auch schon vor der Freizeit, und kann trotzdem an allem teilnehmen. Ihr könnt das
+          Einverständnis jederzeit widerrufen. Bereits geteilte Aufnahmen löschen wir dann, soweit es
+          geht. Aus WhatsApp-Gruppen und dem Internet lassen sie sich nicht immer vollständig
+          zurückholen, und Anbieter wie WhatsApp können Daten auch außerhalb der EU verarbeiten.
+        </p>
+      </Block>
+
       <Block title="Wer die Daten verarbeitet">
         <p>
           Die Website wird bei Vercel Inc. betrieben, die Buchungsdaten liegen in einer Datenbank
