@@ -840,12 +840,24 @@ export function BookingWizard({
                 {familyName && guestsWithoutLastName > 0 && (
                   <button
                     type="button"
-                    className="btn-secondary mt-3 min-h-0 px-[14px] py-[8px] text-[15px]"
+                    className="group mt-4 flex w-full cursor-pointer flex-wrap items-center gap-x-[14px] gap-y-3 rounded-xl border-2 border-primary bg-[#e2f0f3] p-[14px] text-left transition-colors hover:bg-[#d5e9ee] wide:flex-nowrap wide:px-[18px]"
                     onClick={applyFamilyName}
                     data-family-name=""
                   >
-                    <Users className="h-[17px] w-[17px]" aria-hidden="true" />
-                    Nachname „{familyName}“ bei {guestsWithoutLastName === 1 ? "der weiteren Person" : "allen Mitreisenden"} eintragen
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Users className="h-[21px] w-[21px]" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1 basis-[180px]">
+                      <span className="block text-[17px] font-semibold leading-[1.35] [overflow-wrap:anywhere]">
+                        Gleicher Nachname „{familyName}“?
+                      </span>
+                      <span className="block text-[15px] leading-[1.45] text-muted-foreground">
+                        Mit einem Klick bei {guestsWithoutLastName === 1 ? "der weiteren Person" : "allen Mitreisenden"} eintragen.
+                      </span>
+                    </span>
+                    <span className="btn-primary min-h-[44px] w-full shrink-0 py-2 group-hover:brightness-[0.93] wide:w-auto">
+                      Nachname übernehmen
+                    </span>
                   </button>
                 )}
 

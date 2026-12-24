@@ -30,7 +30,7 @@ export function PrinciplesContent() {
         Als Gemeinde ist es uns ein Anliegen, unser Leben nach den Maßstäben des Wortes Gottes
         auszurichten. Die Heilige Schrift ermutigt uns, unseren Schwerpunkt nicht auf den
         äußeren Schmuck, sondern auf die Schönheit des inneren Menschen, einen sanften und
-        stillen Geist sowie auf gute Werke zu legen (1. Petrus 3,3–4; 1. Timotheus 2,9–10).
+        stillen Geist sowie auf gute Werke zu legen.
       </p>
       <p>
         Aus diesem Verständnis heraus verzichten wir als Gemeinde bewusst auf das Tragen von
@@ -41,19 +41,20 @@ export function PrinciplesContent() {
       <p>
         Wir danken euch für euer Verständnis, eure Rücksichtnahme und eure Bereitschaft.
       </p>
+      <p className="text-small">1. Petrus 3,3–4 · 1. Timotheus 2,9–10</p>
 
       <h3 className="font-bold text-foreground">3. Verzicht auf Alkohol, Drogen und Rauschmittel</h3>
       <p>
         Als Gemeinde ist es uns ein Anliegen, nüchtern und besonnen zu leben. Die Heilige
         Schrift warnt vor den Folgen des Weines und ermutigt uns, uns stattdessen vom Geist
         Gottes erfüllen zu lassen. Sie erinnert uns auch daran, dass unser Leib ein Tempel des
-        Heiligen Geistes ist (Epheser 5,18; Sprüche 20,1; 1. Petrus 5,8; 1. Korinther 6,19–20).
+        Heiligen Geistes ist.
       </p>
       <p>
         Aus diesem Verständnis heraus verzichten wir als Gemeinde bewusst auf Alkohol. Wir
         bitten daher alle Teilnehmenden herzlich, während der gesamten Gemeindefreizeit keinen
         Alkohol mitzubringen und keinen zu trinken. Damit nehmen wir Rücksicht aufeinander,
-        besonders auf die Kinder und Jugendlichen (Römer 14,21).
+        besonders auf die Kinder und Jugendlichen.
       </p>
       <p>
         Drogen und andere Rauschmittel dürfen weder mitgebracht noch konsumiert werden, hier
@@ -62,12 +63,13 @@ export function PrinciplesContent() {
       <p>
         Wir danken euch für euer Verständnis und eure Rücksichtnahme.
       </p>
+      <p className="text-small">Epheser 5,18 · Sprüche 20,1 · 1. Petrus 5,8 · 1. Korinther 6,19–20 · Römer 14,21</p>
 
       <h3 className="font-bold text-foreground">4. Anständige Kleidung</h3>
       <p>
         Als Gemeinde ist es uns ein Anliegen, Gott auch mit unserem äußeren Erscheinungsbild zu
         ehren. Die Heilige Schrift ermutigt uns, uns anständig und zurückhaltend zu kleiden und
-        aufeinander Rücksicht zu nehmen (1. Timotheus 2,9; Römer 12,1–2; Römer 14,13).
+        aufeinander Rücksicht zu nehmen.
       </p>
       <p>
         Wir bitten daher alle Teilnehmenden herzlich, während der gesamten Gemeindefreizeit auf
@@ -78,6 +80,7 @@ export function PrinciplesContent() {
       <p>
         Wir danken euch für eure Rücksichtnahme und eure Unterstützung.
       </p>
+      <p className="text-small">1. Timotheus 2,9 · Römer 12,1–2 · Römer 14,13</p>
 
       <h3 className="font-bold text-foreground">5. Gebet und Gottesdienst</h3>
       <p>
