@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Eye, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface ImagePreviewProps {
@@ -32,16 +31,14 @@ export function ImagePreview({ src, alt, label = "Ansehen", className }: ImagePr
 
   return (
     <>
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="sm"
-        className={cn("gap-1.5", className)}
+        className={cn("btn-secondary min-h-0 px-3 py-1.5 text-[15px]", className)}
         onClick={() => setOpen(true)}
       >
         <Eye className="h-4 w-4" />
         {label}
-      </Button>
+      </button>
 
       {open && (
         <div

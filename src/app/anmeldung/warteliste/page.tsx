@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Clock, ArrowLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Warteliste",
@@ -38,12 +37,10 @@ export default async function WaitelistePage({
         </Card>
 
         <div className="mt-8 text-center">
-          <Button asChild variant="outline" className="gap-2">
-            <Link href="/">
-              <ArrowLeft className="h-4 w-4" />
-              Zurück zur Startseite
-            </Link>
-          </Button>
+          <Link href="/" className="btn-secondary">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Zurück zur Startseite
+          </Link>
         </div>
       </div>
     </div>
