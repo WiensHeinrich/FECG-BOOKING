@@ -787,16 +787,19 @@ export function BookingWizard({
                       <RadioOption name="contact_gender" label="Weiblich" checked={contact.gender === "weiblich"} onChange={() => setContact((c) => ({ ...c, gender: "weiblich" }))} />
                     </div>
                   </fieldset>
-                  <Field id="contact_birth_date" label="Geburtsdatum" hint={ageHint(contact.birth_date, eventStartDate, true)}>
-                    <input
-                      id="contact_birth_date"
-                      className="field-input"
-                      type="date"
-                      autoComplete="bday"
-                      max={eventStartDate}
-                      value={contact.birth_date}
-                      onChange={(e) => setContact((c) => ({ ...c, birth_date: e.target.value }))}
-                    />
+                  <Field id="contact_birth_date" label={contactIsGuest && !isSoldOut ? "Geburtsdatum *" : "Geburtsdatum"} hint={ageHint(contact.birth_date, eventStartDate, true)}>
+                    <span className="date-field" data-empty={!contact.birth_date}>
+                      <input
+                        id="contact_birth_date"
+                        className="field-input"
+                        type="date"
+                        autoComplete="bday"
+                        max={eventStartDate}
+                        value={contact.birth_date}
+                        onChange={(e) => setContact((c) => ({ ...c, birth_date: e.target.value }))}
+                        required={contactIsGuest && !isSoldOut}
+                      />
+                    </span>
                   </Field>
                   <Field id="contact_notes" label="Hinweise (optional)" className="wide:col-span-2">
                     <textarea
@@ -927,17 +930,25 @@ export function BookingWizard({
                               <RadioOption name={`guest_gender_${index}`} label="Weiblich" checked={guest.gender === "weiblich"} onChange={() => updateGuest(index, "gender", "weiblich")} disabled={index === 0 && contactIsGuest} />
                             </div>
                           </fieldset>
-                          <Field id={`guest_${index}_birth_date`} label="Geburtsdatum *" hint={ageHint(guest.birth_date, eventStartDate)}>
-                            <input
-                              id={`guest_${index}_birth_date`}
-                              className="field-input"
-                              type="date"
-                              max={eventStartDate}
-                              value={guest.birth_date ?? ""}
-                              onChange={(e) => updateGuestBirthDate(index, e.target.value)}
-                              required={!isSoldOut}
-                              disabled={index === 0 && contactIsGuest}
-                            />
+                          <Field id={`guest_${index}_birth_date`} label="Geburtsdatum *" hint={
+                            index === 0 && contactIsGuest && !guest.birth_date ? (
+                              <p className="text-[14px] text-muted-foreground">Bitte oben bei der Kontaktperson eintragen.</p>
+                            ) : (
+                              ageHint(guest.birth_date, eventStartDate)
+                            )
+                          }>
+                            <span className="date-field" data-empty={!guest.birth_date}>
+                              <input
+                                id={`guest_${index}_birth_date`}
+                                className="field-input"
+                                type="date"
+                                max={eventStartDate}
+                                value={guest.birth_date ?? ""}
+                                onChange={(e) => updateGuestBirthDate(index, e.target.value)}
+                                required={!isSoldOut}
+                                disabled={index === 0 && contactIsGuest}
+                              />
+                            </span>
                           </Field>
                           <Field id={`guest_${index}_notes`} label="Hinweise (optional)" className="wide:col-span-2">
                             <textarea

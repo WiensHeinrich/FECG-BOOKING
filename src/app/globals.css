@@ -224,4 +224,32 @@
   .field-label {
     @apply block text-[14px] font-semibold text-foreground;
   }
+  /* Datumsfelder: iPhone und iPad zeigen leere Felder ganz weiß und rechnen den Innenabstand
+     zur Breite dazu. Die Abfrage trifft nur iOS, alle anderen zeigen selbst "tt.mm.jjjj". */
+  .date-field {
+    @apply relative block min-w-0;
+  }
+  @supports (-webkit-touch-callout: none) {
+    .date-field .field-input {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      padding-left: 0;
+      padding-right: 0;
+      text-align: left;
+    }
+    .date-field .field-input::-webkit-date-and-time-value {
+      margin: 0 12px;
+      text-align: left;
+    }
+    .date-field[data-empty="true"] .field-input {
+      color: transparent;
+    }
+    .date-field[data-empty="true"]::after {
+      content: "TT.MM.JJJJ";
+      @apply pointer-events-none absolute inset-y-0 left-[13px] flex items-center text-[18px] text-muted-foreground wide:text-[17px];
+    }
+  }
 }
