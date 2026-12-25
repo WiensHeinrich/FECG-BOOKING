@@ -33,7 +33,7 @@ import {
 import { RulesContent } from "./rules-content";
 import { PrinciplesContent } from "./principles-content";
 import { PrivacyContent } from "./privacy-content";
-import { RulesPopup } from "./rules-popup";
+import { ConsentField } from "./consent-field";
 import { ProblemDialog, type FormProblem } from "./problem-dialog";
 import { cn } from "@/lib/utils";
 
@@ -1148,61 +1148,42 @@ export function BookingWizard({
                   <>
                     <fieldset className="my-[14px] space-y-[11px]" data-consents="">
                       <legend className="sr-only">Zustimmungen</legend>
-                      <label className="flex items-start gap-[9px] text-[15px]">
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 h-[17px] w-[17px] shrink-0 accent-primary"
-                          checked={termsAccepted}
-                          onChange={(e) => setTermsAccepted(e.target.checked)}
-                          data-consent="teilnahmebedingungen"
-                          required
+                      <p className="text-[15px] font-semibold">
+                        Bitte lest die drei Texte kurz durch. Tippt auf ein Kästchen, dann öffnet
+                        sich der Text und ihr könnt zustimmen.
+                      </p>
+                      <ConsentField
+                        name="teilnahmebedingungen"
+                        title="Teilnahmebedingungen"
+                        checked={termsAccepted}
+                        onCheckedChange={setTermsAccepted}
+                        after="."
+                      >
+                        <RulesContent reservationValidityDays={reservationValidityDays} />
+                      </ConsentField>
+                      <ConsentField
+                        name="grundsaetze"
+                        title="Grundsätze der Gemeindefreizeit"
+                        checked={principlesAccepted}
+                        onCheckedChange={setPrinciplesAccepted}
+                        after=" und verpflichte mich, sie während der Freizeit einzuhalten."
+                        summary="Ich verpflichte mich, die Grundsätze während der Freizeit einzuhalten."
+                      >
+                        <PrinciplesContent />
+                      </ConsentField>
+                      <ConsentField
+                        name="datenschutz"
+                        title="Datenschutzhinweise"
+                        checked={privacyAccepted}
+                        onCheckedChange={setPrivacyAccepted}
+                        after=" und bin einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie dort beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde."
+                        summary="Ich bin auch einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie hier beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde."
+                      >
+                        <PrivacyContent
+                          contactEmail={contactEmail}
+                          reservationValidityDays={reservationValidityDays}
                         />
-                        <span>
-                          Ich akzeptiere die{" "}
-                          <RulesPopup title="Teilnahmebedingungen">
-                            <RulesContent reservationValidityDays={reservationValidityDays} />
-                          </RulesPopup>
-                          .
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-[9px] text-[15px]">
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 h-[17px] w-[17px] shrink-0 accent-primary"
-                          checked={principlesAccepted}
-                          onChange={(e) => setPrinciplesAccepted(e.target.checked)}
-                          data-consent="grundsaetze"
-                          required
-                        />
-                        <span>
-                          Ich akzeptiere die{" "}
-                          <RulesPopup title="Grundsätze der Gemeindefreizeit">
-                            <PrinciplesContent />
-                          </RulesPopup>{" "}
-                          und verpflichte mich, sie während der Freizeit einzuhalten.
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-[9px] text-[15px]">
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 h-[17px] w-[17px] shrink-0 accent-primary"
-                          checked={privacyAccepted}
-                          onChange={(e) => setPrivacyAccepted(e.target.checked)}
-                          data-consent="datenschutz"
-                          required
-                        />
-                        <span>
-                          Ich akzeptiere die{" "}
-                          <RulesPopup title="Datenschutzhinweise">
-                            <PrivacyContent
-                              contactEmail={contactEmail}
-                              reservationValidityDays={reservationValidityDays}
-                            />
-                          </RulesPopup>{" "}
-                          und bin einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie
-                          dort beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde.
-                        </span>
-                      </label>
+                      </ConsentField>
                     </fieldset>
                   </>
                 )}
