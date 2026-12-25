@@ -33,7 +33,11 @@ export default async function ImpressumPage() {
 
           <div>
             <h2 className="text-[19px] font-semibold">Vertreten durch</h2>
-            <p className="mt-2">Eduard Humann, 1. Vorsitzender</p>
+            <p className="mt-2">
+              Eduard Humann, 1. Vorsitzender
+              <br />
+              Wilhelm Bullert, Geschäftsführer
+            </p>
           </div>
 
           <div>
