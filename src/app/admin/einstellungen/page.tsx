@@ -241,7 +241,7 @@ export default function EinstellungenPage() {
             <div className="space-y-2">
               <Label htmlFor="tourist_tax_adult_min_age">Erwachsenentarif ab Alter (Jahre)</Label>
               <Input id="tourist_tax_adult_min_age" name="tourist_tax_adult_min_age" type="number" step="1" min="0"
-                defaultValue={event.tourist_tax_adult_min_age ?? 17} />
+                defaultValue={event.tourist_tax_adult_min_age ?? 18} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="tourist_tax_child_rate">Kurtaxe Kinder (Euro pro Person und Tag)</Label>

@@ -14,7 +14,7 @@ export const DEFAULT_RATES: PricingRates = {
   adultRate: 2.6,
   childRate: 1.5,
   childMinAge: 6,
-  adultMinAge: 17,
+  adultMinAge: 18,
   extraBedPricePerDay: 19,
   maxExtraBeds: 2,
 };

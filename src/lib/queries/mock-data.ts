@@ -29,7 +29,7 @@ export const mockEvent: Event = {
   tourist_tax_adult_rate: 2.6,
   tourist_tax_child_rate: 1.5,
   tourist_tax_child_min_age: 6,
-  tourist_tax_adult_min_age: 17,
+  tourist_tax_adult_min_age: 18,
   extra_bed_price_per_day: 19,
   max_extra_beds: 2,
   created_at: new Date().toISOString(),
