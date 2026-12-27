@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { formatCurrency, formatDate, formatDateTime, houseLabel } from "@/lib/utils/format";
+import { HandoverButton } from "@/components/admin/handover-print";
+import { isActive } from "@/lib/occupancy";
 import { SharePayments } from "@/components/admin/share-payments";
 import { ReservationActions } from "@/components/admin/reservation-actions";
 
@@ -36,7 +38,14 @@ export default async function ReservationDetailPage({
             Reservierung vom {formatDate(r.created_at)}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {isActive(r) && (
+            <HandoverButton
+              reservationId={r.id}
+              defaultPhone={r.event.contact_phone ?? ""}
+              label="Übergabemappe drucken"
+            />
+          )}
           <StatusBadge status={r.status} />
           {isSplit && paidShares < r.shares.length ? (
             <Badge variant="outline">{paidShares} von {r.shares.length} bezahlt</Badge>
