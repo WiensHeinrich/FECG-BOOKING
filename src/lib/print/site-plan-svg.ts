@@ -18,13 +18,19 @@ export const OCCUPANCY_COLORS = { frei: "#ffffff", offen: "#f6c35b", bezahlt: "#
 const MARK = "#c8321e";
 const HERE = "#006c87";
 
-/** "Ihr seid hier": Pfeil vom Parkplatz zum Eingang des Haupthauses, dort bekommen die Familien die Mappe */
+/**
+ * "Ihr seid hier": Standort-Nadel vor dem Eingang des Haupthauses, dort bekommen die Familien die Mappe.
+ * Blau, damit sie nicht mit dem rot markierten Haus verwechselt wird. Das Rechteck deckt "H1-6" im
+ * Planbild ab, sonst schaut die Schrift neben der Nadel heraus.
+ */
 const YOU_ARE_HERE = `<g>
-    <path d="M100 640Q134 604 152 556" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
-    <path d="M157 540L142.5 556.5L161.5 563.5Z" fill="${HERE}" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke"/>
-    <path d="M100 640Q134 604 151 560" fill="none" stroke="${HERE}" stroke-width="5"/>
-    <rect x="22" y="634" width="130" height="31" rx="7" fill="${HERE}"/>
-    <text x="87" y="650" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#fff">Ihr seid hier</text>
+    <rect x="131" y="479" width="38" height="18" fill="#9b9965"/>
+    <path d="M152 573C143 557 114 543 114 516A38 38 0 1 1 190 516C190 543 161 557 152 573Z" fill="${HERE}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="152" cy="516" r="30" fill="#fff"/>
+    <g text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" fill="${HERE}">
+      <text x="152" y="508" font-size="13.5">Ihr seid</text>
+      <text x="152" y="524" font-size="17">hier</text>
+    </g>
   </g>`;
 
 function shell(content: string, label: string) {

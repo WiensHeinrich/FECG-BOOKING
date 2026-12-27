@@ -53,10 +53,14 @@ export function occupancyListHtml(
   const residents = active
     .map(
       (r) => `<div class="card">
-      <h3><span>${esc(houseLabel(r.house))}</span>${esc(familyTitle(r))}</h3>
-      <p class="meta">${r.guests.length} Personen: ${esc(peopleLabel(countPeople(r.guests, event.start_date)))}${
-        r.contact_phone ? `<br>${esc(r.contact_first_name)} ${esc(r.contact_last_name)}, Tel. ${esc(r.contact_phone)}` : ""
+      <div>
+      <h3>${esc(houseLabel(r.house))}</h3>
+      <p><strong>${esc(familyTitle(r))}</strong></p>
+      <p class="meta">${r.guests.length} Personen<br>${esc(peopleLabel(countPeople(r.guests, event.start_date)))}${
+        r.contact_phone ? `<br>${esc(r.contact_first_name)} ${esc(r.contact_last_name)}<br>Tel. ${esc(r.contact_phone)}` : ""
       }</p>
+      </div>
+      <div>
       ${familiesOf(r)
         .map(
           (f, i, all) => `${all.length > 1 ? `<h4>Familie ${i + 1}: ${esc(f.lastName)}</h4>` : ""}<ol>${f.guests
@@ -64,6 +68,7 @@ export function occupancyListHtml(
             .join("")}</ol>`
         )
         .join("")}
+      </div>
     </div>`
     )
     .join("");
@@ -113,11 +118,10 @@ export function occupancyListHtml(
     .map { border: .3mm solid #cfd6d2; border-radius: 2mm; overflow: hidden; }
     .legend { display: flex; gap: 6mm; margin: 2.5mm 0 4mm; font-size: 9.5pt; }
     .legend i { display: inline-block; width: 4mm; height: 4mm; border: .3mm solid #333; border-radius: .6mm; margin-right: 1.5mm; vertical-align: -.7mm; }
-    .cards { columns: 2; column-gap: 6mm; }
-    .card { break-inside: avoid; border: .3mm solid #b9c4bf; border-radius: 2mm; padding: 3mm; margin-bottom: 4mm; }
-    .card h3 { font-size: 11pt; line-height: 1.5; }
-    .card h3 span { background: #006c87; color: #fff; border-radius: 1mm; padding: .6mm 2mm; margin-right: 2mm; white-space: nowrap; }
-    .card h4 { font-size: 10pt; margin-top: 2mm; }
+    .card { display: grid; grid-template-columns: 62mm 1fr; gap: 6mm; break-inside: avoid; border: .3mm solid #b9c4bf; border-radius: 2mm; padding: 3mm; margin-bottom: 4mm; }
+    .card h3 { display: inline-block; font-size: 12pt; background: #006c87; color: #fff; border-radius: 1mm; padding: .6mm 2.5mm; margin-bottom: 1.5mm; }
+    .card h4 { font-size: 10pt; margin-bottom: .8mm; }
+    .card ol + h4 { margin-top: 3mm; }
     .meta { margin: 1mm 0; }
     ol { list-style: none; counter-reset: p; }
     ol li { display: flex; gap: 2mm; border-top: .2mm solid #dde4e0; padding: .8mm 0; counter-increment: p; }
@@ -170,7 +174,7 @@ export function occupancyListHtml(
       : `<div class="part">
     ${head("Wer wohnt in welchem Haus")}
     <p class="hint">Die Zahl hinter dem Namen ist das Alter zu Beginn der Freizeit.</p>
-    <div class="cards">${residents}</div>
+    ${residents}
   </div>
   <div class="part">
     ${head("Schlüsselliste")}
