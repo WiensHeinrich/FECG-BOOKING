@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { CheckCircle, Undo2 } from "lucide-react";
 import { toast } from "sonner";
+import { useReturnToList } from "@/components/admin/use-return-to-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,7 @@ export function SharePayments({
   status: ReservationStatus;
   shares: ReservationShare[];
 }) {
-  const router = useRouter();
+  const returnToList = useReturnToList(reservationId);
   const [loading, setLoading] = useState(false);
   /** Familie, deren Zahlung zurückgenommen werden soll (Rückfrage offen) */
   const [revert, setRevert] = useState<Payer | null>(null);
@@ -31,25 +31,29 @@ export function SharePayments({
   async function confirm(share: ReservationShare) {
     setLoading(true);
     const result = await confirmSharePayment(reservationId, share.payer);
-    if (result.error) toast.error(result.error);
-    else
-      toast.success(
-        result.booked
-          ? "Beide Familien haben bezahlt. Das Haus ist jetzt fest gebucht."
-          : `Zahlung von ${share.first_name} ${share.last_name} bestätigt. Der zweite Anteil fehlt noch.`
-      );
-    router.refresh();
-    setLoading(false);
+    if (result.error) {
+      toast.error(result.error);
+      setLoading(false);
+      return;
+    }
+    toast.success(
+      result.booked
+        ? "Beide Familien haben bezahlt. Das Haus ist jetzt fest gebucht."
+        : `Zahlung von ${share.first_name} ${share.last_name} bestätigt. Der zweite Anteil fehlt noch.`
+    );
+    returnToList();
   }
 
   async function undo(payer: Payer) {
     setLoading(true);
     const result = await revertSharePayment(reservationId, payer);
-    if (result.error) toast.error(result.error);
-    else toast.success("Zahlung zurückgenommen.");
-    setRevert(null);
-    router.refresh();
-    setLoading(false);
+    if (result.error) {
+      toast.error(result.error);
+      setLoading(false);
+      return;
+    }
+    toast.success("Zahlung zurückgenommen.");
+    returnToList();
   }
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, KeyRound, Printer } from "lucide-react";
+import { ClipboardList, KeyRound, Printer, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,10 +65,10 @@ export function HandoverPanel({ defaultPhone, houseCount }: { defaultPhone: stri
   ];
 
   return (
-    <div className="rounded-lg border bg-card p-5">
+    <div id="unterlagen" className="scroll-mt-6 rounded-lg border bg-card p-5">
       <h2 className="text-lg font-semibold">Unterlagen für die Hausübergabe</h2>
       <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-        Diese Angaben stehen auf jedem Infoblatt. Was leer bleibt, wird als Linie zum Ausfüllen gedruckt.
+        Diese Angaben stehen in den Mappen. Was leer bleibt, wird als Linie zum Ausfüllen gedruckt.
         Sie werden nur auf diesem Gerät gemerkt.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -88,52 +88,72 @@ export function HandoverPanel({ defaultPhone, houseCount }: { defaultPhone: stri
       </div>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <div className="rounded-md border p-4">
-          <p className="font-medium">Infoblätter für die Familien</p>
+          <p className="font-medium">Mappe für die Familien</p>
           <p className="mb-3 mt-1 text-sm text-muted-foreground">
-            Je Haus Vorder- und Rückseite: Lageplan mit markiertem Haus, Notfallnummern und Checkliste für die
-            Abreise. Bitte beidseitig drucken.
+            Nur zur Information, ohne Unterschriften. Je Haus Vorder- und Rückseite: Lageplan mit markiertem
+            Haus, Notfallnummern und Checkliste für die Abreise. Bitte beidseitig drucken.
           </p>
-          <Button type="button" disabled={houseCount === 0} onClick={() => openPrint("info", details)}>
-            <FileText className="mr-2 h-4 w-4" />
-            Infoblätter drucken ({houseCount})
+          <Button type="button" disabled={houseCount === 0} onClick={() => openPrint("familie", details)}>
+            <Users className="mr-2 h-4 w-4" />
+            Alle Familien drucken ({houseCount})
           </Button>
         </div>
         <div className="rounded-md border p-4">
-          <p className="font-medium">Übergabeprotokolle mit Unterschrift</p>
+          <p className="font-medium">Mappe für die Freizeitleitung</p>
           <p className="mb-3 mt-1 text-sm text-muted-foreground">
-            Je Haus eine Seite für euch: Schlüssel, Zustand, Unterschriften bei Anreise und Abreise. Bitte
-            einseitig drucken.
+            Bleibt bei euch. Zuerst die Übersicht mit Lageplan, Bewohnern und Schlüsselliste, dann je Haus ein
+            Protokoll mit Unterschriften für die Schlüssel. Bitte einseitig drucken.
           </p>
-          <Button type="button" disabled={houseCount === 0} onClick={() => openPrint("protokoll", details)}>
-            <KeyRound className="mr-2 h-4 w-4" />
-            Protokolle drucken ({houseCount})
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <a href="/api/admin/belegung" target="_blank">
+                <ClipboardList className="mr-2 h-4 w-4" />
+                Übersicht drucken
+              </a>
+            </Button>
+            <Button type="button" disabled={houseCount === 0} onClick={() => openPrint("leitung", details)}>
+              <KeyRound className="mr-2 h-4 w-4" />
+              Protokolle drucken ({houseCount})
+            </Button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/** Infoblatt und Protokoll für ein einzelnes Haus */
-export function HandoverButton({
+/** Beide Mappen für ein einzelnes Haus, jede mit eigenem Knopf */
+export function HandoverButtons({
   reservationId,
   defaultPhone,
-  label = "Mappe",
 }: {
   reservationId: string;
   defaultPhone: string;
-  label?: string;
 }) {
+  const print = (kind: HandoverKind) =>
+    openPrint(kind, readDetails() ?? { ...EMPTY, contactPhone: defaultPhone }, reservationId);
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      title="Infoblatt und Übergabeprotokoll für dieses Haus drucken"
-      onClick={() => openPrint("mappe", readDetails() ?? { ...EMPTY, contactPhone: defaultPhone }, reservationId)}
-    >
-      <Printer className="mr-1.5 h-3.5 w-3.5" />
-      {label}
-    </Button>
+    <div className="flex gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        title="Mappe für die Familie drucken, nur zur Information"
+        onClick={() => print("familie")}
+      >
+        <Printer className="mr-1.5 h-3.5 w-3.5" />
+        Familie
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        title="Übergabeprotokoll mit Unterschriften für die Freizeitleitung drucken"
+        onClick={() => print("leitung")}
+      >
+        <Printer className="mr-1.5 h-3.5 w-3.5" />
+        Leitung
+      </Button>
+    </div>
   );
 }

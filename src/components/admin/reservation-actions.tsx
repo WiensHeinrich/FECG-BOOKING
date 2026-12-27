@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import {
   revertReservationStatus,
 } from "@/lib/actions/admin";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { useReturnToList } from "@/components/admin/use-return-to-list";
 import { CheckCircle, XCircle, Clock, Save, Loader2, Undo2 } from "lucide-react";
 
 export function ReservationActions({
@@ -30,8 +30,9 @@ export function ReservationActions({
   /** zwei Familien zahlen getrennt: Zahlungen werden oben einzeln bestätigt */
   splitPayment?: boolean;
 }) {
-  const router = useRouter();
+  const returnToList = useReturnToList(reservationId);
   const [notes, setNotes] = useState(adminNotes || "");
+  const savedNotes = useRef(adminNotes || "");
   const [loading, setLoading] = useState<string | null>(null);
 
   // Stornierungsdialog
@@ -41,6 +42,14 @@ export function ReservationActions({
 
   // Rückgängig-Bestätigung
   const [showRevertConfirm, setShowRevertConfirm] = useState(false);
+
+  /** Sichert die Notiz beim Verlassen des Feldes, sonst ginge sie beim Zurückspringen zur Liste verloren */
+  async function saveNotesOnBlur() {
+    if (notes === savedNotes.current) return;
+    const result = await updateAdminNotes(reservationId, notes);
+    if (result.error) toast.error(result.error);
+    else savedNotes.current = notes;
+  }
 
   async function handleAction(
     action: () => Promise<{ error?: string; success?: boolean }>,
@@ -53,7 +62,8 @@ export function ReservationActions({
       toast.error(result.error);
     } else {
       toast.success(successMsg);
-      router.refresh();
+      returnToList();
+      return;
     }
     setLoading(null);
   }
@@ -79,8 +89,7 @@ export function ReservationActions({
           : "Reservierung storniert. Der Gast wurde per E-Mail benachrichtigt.",
         { duration: 10000 }
       );
-      // Erledigt: zurück zur Liste, dort steht die Reservierung als storniert
-      router.push("/admin/reservierungen");
+      returnToList();
       return;
     }
     setLoading(null);
@@ -93,8 +102,8 @@ export function ReservationActions({
       toast.error(result.error);
     } else {
       toast.success("Status wurde zurückgesetzt auf 'Reserviert'.");
-      setShowRevertConfirm(false);
-      router.refresh();
+      returnToList();
+      return;
     }
     setLoading(null);
   }
@@ -314,6 +323,7 @@ export function ReservationActions({
           <Textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
+            onBlur={saveNotesOnBlur}
             placeholder="Interne Notizen zur Reservierung..."
             rows={3}
           />

@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
 } from "lucide-react";
+import { useRememberList } from "@/components/admin/use-return-to-list";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,6 +81,7 @@ function NavContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function AdminSidebar() {
+  useRememberList();
   return (
     <aside className="hidden w-56 shrink-0 border-r bg-muted/30 md:block">
       <NavContent />

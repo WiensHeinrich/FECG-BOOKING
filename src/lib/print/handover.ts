@@ -1,5 +1,4 @@
 import {
-  ARRIVAL_CHECKS,
   DEPARTURE_CHECKLIST,
   HOUSE_HINTS,
   RESORT,
@@ -14,8 +13,8 @@ import type { Event } from "@/lib/types/database";
 import { houseLabel } from "@/lib/utils/format";
 import { escapeHtml as esc } from "@/lib/utils/html";
 
-/** info = Infoblatt (2 Seiten), protokoll = Übergabeprotokoll (1 Seite), mappe = beides */
-export type HandoverKind = "info" | "protokoll" | "mappe";
+/** familie = Infoblatt ohne Unterschriften (2 Seiten je Haus), leitung = Übergabeprotokoll (1 Seite je Haus) */
+export type HandoverKind = "familie" | "leitung";
 
 /** Angaben, die die Leitung vor dem Drucken einträgt. Leere Felder werden zu Linien zum Ausfüllen */
 export interface HandoverDetails {
@@ -25,9 +24,8 @@ export interface HandoverDetails {
 }
 
 const TITLES: Record<HandoverKind, string> = {
-  info: "Infoblätter",
-  protokoll: "Übergabeprotokolle",
-  mappe: "Übergabemappe",
+  familie: "Mappe für die Familien",
+  leitung: "Mappe für die Freizeitleitung",
 };
 
 const line = (width: string) => `<span class="line" style="width:${width}"></span>`;
@@ -57,7 +55,7 @@ function infoPages(event: Event, r: OccupancyReservation, d: HandoverDetails) {
   const split = families.length > 1;
   const features = r.house.house_type.features ?? [];
   return `<article class="page">
-    ${head(event, "Infoblatt für eure Familie")}
+    ${head(event, "Eure Mappe zur Anreise")}
     <div class="hero">
       <div class="house">
         <small>Eure Unterkunft</small>
@@ -101,8 +99,7 @@ function infoPages(event: Event, r: OccupancyReservation, d: HandoverDetails) {
       <section>
         <h2>Auf dem Gelände</h2>
         <ul class="hints">${SITE_HINTS.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
-        <h2>Etwas ist kaputt oder fehlt?</h2>
-        <p>Sagt es bitte sofort der Freizeitleitung, auch wenn es nur eine Kleinigkeit ist. Dann kann das Feriendorf schnell helfen. Das gilt auch, wenn ein Schlüssel verloren geht.</p>
+        <div class="notice"><strong>Etwas ist kaputt oder passt nicht?</strong><br>Schaut euch nach der Ankunft kurz im Haus um und meldet es bitte gleich der Freizeitleitung, auch Kleinigkeiten. Das gilt auch, wenn ein Schlüssel verloren geht.</div>
       </section>
     </div>
     <section class="departure">
@@ -123,12 +120,12 @@ function signatures(family: string) {
   </div>`;
 }
 
-function protocolPage(event: Event, r: OccupancyReservation) {
+function protocolPage(event: Event, r: OccupancyReservation, d: HandoverDetails) {
   const count = countPeople(r.guests, event.start_date);
   const family = familyTitle(r);
   const typeName = r.house.house_type.name;
   return `<article class="page protocol">
-    ${head(event, "Übergabeprotokoll, bleibt bei der Freizeitleitung")}
+    ${head(event, "Für die Freizeitleitung · Übergabeprotokoll")}
     <div class="top">
       <div>
         <h1>${esc(houseLabel(r.house))}</h1>
@@ -144,14 +141,16 @@ function protocolPage(event: Event, r: OccupancyReservation) {
       <div class="mini">${markedPlanSvg(r.house)}</div>
     </div>
     <section>
-      <h2><span>1</span>Übergabe bei der Anreise</h2>
+      <h2><span>1</span>Schlüsselübergabe bei der Anreise</h2>
       <p class="keys">Schlüssel erhalten: Anzahl ${line("14mm")} Nummer ${line("40mm")}</p>
-      <table class="checks">
-        <thead><tr><th>Gemeinsam angesehen</th><th>in Ordnung</th><th>Mangel</th><th>Bemerkung</th></tr></thead>
-        <tbody>${ARRIVAL_CHECKS.map((c) => `<tr><td>${esc(c)}</td><td>${box}</td><td>${box}</td><td></td></tr>`).join("")}</tbody>
-      </table>
-      <p class="statement">Wir haben die Unterkunft und die oben genannten Schlüssel übernommen. Wir gehen sorgsam damit um, geben die Schlüssel nicht an andere weiter und melden Schäden oder einen verlorenen Schlüssel sofort der Freizeitleitung.</p>
+      <p class="statement">Wir haben die oben genannten Schlüssel erhalten. Wir gehen sorgsam mit Schlüsseln und Unterkunft um und geben die Schlüssel nicht an andere weiter.</p>
+      <div class="notice"><strong>Etwas ist kaputt oder passt nicht?</strong><br>Bitte gleich nach der Ankunft bei der Freizeitleitung melden${d.contactPhone ? `, Tel. ${esc(d.contactPhone)}` : ""}. Das gilt auch, wenn ein Schlüssel verloren geht.</div>
       ${signatures("der Familie")}
+    </section>
+    <section>
+      <h2 class="reports">Gemeldete Mängel <small>trägt die Freizeitleitung ein</small></h2>
+      <table class="reported"><thead><tr><th>Wann</th><th>Was</th><th>Erledigt</th></tr></thead>
+      <tbody>${`<tr><td></td><td></td><td>${box}</td></tr>`.repeat(2)}</tbody></table>
     </section>
     <section>
       <h2><span>2</span>Rückgabe bei der Abreise</h2>
@@ -165,8 +164,8 @@ function protocolPage(event: Event, r: OccupancyReservation) {
 }
 
 /**
- * Unterlagen zur Hausübergabe, je Haus: Infoblatt mit markiertem Haus (Vorder- und Rückseite,
- * bleibt bei der Familie) und Übergabeprotokoll mit Unterschriften (bleibt bei der Leitung).
+ * Unterlagen zur Hausübergabe, je Haus: für die Familie ein Infoblatt mit markiertem Haus (Vorder- und
+ * Rückseite), für die Freizeitleitung das Übergabeprotokoll mit Unterschriften.
  */
 export function handoverHtml(
   event: Event,
@@ -175,7 +174,7 @@ export function handoverHtml(
   details: HandoverDetails
 ): string {
   const pages = reservations
-    .map((r) => (kind === "protokoll" ? "" : infoPages(event, r, details)) + (kind === "info" ? "" : protocolPage(event, r)))
+    .map((r) => (kind === "familie" ? infoPages(event, r, details) : protocolPage(event, r, details)))
     .join("");
   return `<!DOCTYPE html>
 <html lang="de">
@@ -242,11 +241,13 @@ export function handoverHtml(
     .data td:first-child { color: #4b5a54; white-space: nowrap; }
     .open { color: #a8281c; }
     .keys { margin: 2.5mm 0; font-weight: bold; }
-    .checks { width: 100%; border-collapse: collapse; }
-    .checks th { text-align: left; font-size: 9pt; background: #eef5f2; padding: 1.5mm 2mm; }
-    .checks td { border-bottom: .2mm solid #b9c4bf; padding: 1.4mm 2mm; }
-    .checks th:nth-child(2), .checks td:nth-child(2), .checks th:nth-child(3), .checks td:nth-child(3) { text-align: center; width: 22mm; }
-    .checks th:nth-child(4) { width: 78mm; }
+    .notice { background: #fff4d6; border: .4mm solid #e0a92e; border-radius: 2mm; padding: 3mm 4mm; margin-top: 4mm; }
+    .reports small { font-weight: normal; margin-left: 2mm; }
+    .reported { width: 100%; border-collapse: collapse; }
+    .reported th { text-align: left; font-size: 9pt; background: #eef5f2; padding: 1.5mm 2mm; }
+    .reported td { height: 8mm; border-bottom: .2mm solid #b9c4bf; padding: 1.8mm 2mm; }
+    .reported th:first-child { width: 32mm; }
+    .reported th:last-child, .reported td:last-child { width: 22mm; text-align: center; }
     .statement { margin: 3mm 0 0; }
     .sign { display: grid; grid-template-columns: 1fr 1.5fr 1.5fr; gap: 6mm; margin-top: 10mm; }
     .sign .line { display: block; height: 0; margin-bottom: 1mm; }

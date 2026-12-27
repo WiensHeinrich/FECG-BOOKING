@@ -16,6 +16,16 @@ import { escapeHtml as esc } from "@/lib/utils/html";
 /** Farben der Belegung, im Lageplan und in der Legende */
 export const OCCUPANCY_COLORS = { frei: "#ffffff", offen: "#f6c35b", bezahlt: "#7fcf9b" } as const;
 const MARK = "#c8321e";
+const HERE = "#006c87";
+
+/** "Ihr seid hier": Pfeil vom Parkplatz zum Eingang des Haupthauses, dort bekommen die Familien die Mappe */
+const YOU_ARE_HERE = `<g>
+    <path d="M100 640Q134 604 152 556" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+    <path d="M157 540L142.5 556.5L161.5 563.5Z" fill="${HERE}" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke"/>
+    <path d="M100 640Q134 604 151 560" fill="none" stroke="${HERE}" stroke-width="5"/>
+    <rect x="22" y="634" width="130" height="31" rx="7" fill="${HERE}"/>
+    <text x="87" y="650" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#fff">Ihr seid hier</text>
+  </g>`;
 
 function shell(content: string, label: string) {
   return `<svg viewBox="0 0 ${PLAN_WIDTH} ${PLAN_HEIGHT}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(label)}" style="display:block;width:100%;height:auto"><image href="/images/lageplan-eckenhof.webp" width="${PLAN_WIDTH}" height="${PLAN_HEIGHT}" preserveAspectRatio="xMidYMid meet"/>${content}</svg>`;
@@ -33,7 +43,7 @@ function drawSpot(s: Spot, fill: string, ink: string, text = s.text) {
     .join("")}`;
 }
 
-/** Lageplan mit einer deutlich markierten Unterkunft, alle anderen Häuser sind blass */
+/** Lageplan mit markierter Unterkunft und "Ihr seid hier" am Haupthaus, alle anderen Häuser sind blass */
 export function markedPlanSvg(house: House & { house_type: HouseType }): string {
   const own = spotOf(house.house_type.slug, house.house_number);
   const others = SPOTS.filter((s) => s.id !== own?.id)
@@ -46,14 +56,16 @@ export function markedPlanSvg(house: House & { house_type: HouseType }): string 
   const tip = Math.min(...ys) + 4;
   const label = houseLabel(house);
   const width = Math.max(label.length * 11 + 26, 78);
-  const left = Math.min(Math.max(own.cx - width / 2, 6), PLAN_WIDTH - width - 6);
+  // Bei der Villa nach rechts gerückt, sonst wäre die Aufschrift "Haupthaus" verdeckt
+  const start = own.id === "villa" ? own.cx - 20 : own.cx - width / 2;
+  const left = Math.min(Math.max(start, 6), PLAN_WIDTH - width - 6);
   const flag = `<path d="M${own.cx - 9} ${tip - 17}L${own.cx} ${tip}L${own.cx + 9} ${tip - 17}Z" fill="${MARK}"/>
     <rect x="${left}" y="${tip - 47}" width="${width}" height="31" rx="7" fill="${MARK}"/>
     <text x="${left + width / 2}" y="${tip - 31}" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#fff">${esc(label)}</text>`;
   const highlight = `<polygon points="${own.points}" fill="none" stroke="${MARK}" stroke-width="9" stroke-linejoin="round" opacity=".35"/>
     ${drawSpot(own, MARK, "#ffffff")}
     <polygon points="${own.points}" fill="none" stroke="${MARK}" stroke-width="2.4" stroke-linejoin="round"/>`;
-  return shell(others + highlight + flag, `Lageplan, markiert ist ${label}`);
+  return shell(others + YOU_ARE_HERE + highlight + flag, `Lageplan, markiert ist ${label}`);
 }
 
 /**

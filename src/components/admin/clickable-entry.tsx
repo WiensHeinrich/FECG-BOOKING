@@ -36,9 +36,11 @@ export function ClickableEntry({
 
   return (
     <tbody
+      // Sprungziel, wenn man aus der Reservierung zurückkommt
+      id={`eintrag-${href.split("/").pop()}`}
       onClick={open}
       className={cn(
-        "cursor-pointer border-b transition-colors last:border-b-0 hover:bg-sage",
+        "scroll-mt-24 cursor-pointer border-b transition-colors last:border-b-0 hover:bg-sage",
         className
       )}
     >

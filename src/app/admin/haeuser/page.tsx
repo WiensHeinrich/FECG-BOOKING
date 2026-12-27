@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronDown, Printer } from "lucide-react";
 import { ClickableEntry } from "@/components/admin/clickable-entry";
-import { HandoverButton, HandoverPanel } from "@/components/admin/handover-print";
+import { HandoverButtons, HandoverPanel } from "@/components/admin/handover-print";
 import { HouseTypeManager } from "@/components/admin/house-type-manager";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -40,12 +40,11 @@ export default async function HaeuserPage() {
           </p>
         </div>
         <a
-          href="/api/admin/belegung"
-          target="_blank"
+          href="#unterlagen"
           className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
         >
           <Printer className="h-4 w-4" />
-          Liste für die Leitung drucken
+          Mappen drucken
         </a>
       </div>
 
@@ -83,9 +82,9 @@ export default async function HaeuserPage() {
                 <TableRow>
                   <TableHead className="w-36">Haus</TableHead>
                   <TableHead>Familie</TableHead>
-                  <TableHead className="w-60">Personen</TableHead>
-                  <TableHead className="w-32">Zahlung</TableHead>
-                  <TableHead className="w-28">Unterlagen</TableHead>
+                  <TableHead className="w-52">Personen</TableHead>
+                  <TableHead className="w-24">Zahlung</TableHead>
+                  <TableHead className="w-56">Mappe drucken</TableHead>
                 </TableRow>
               </TableHeader>
               {active.map((r) => (
@@ -120,7 +119,7 @@ export default async function HaeuserPage() {
                       {isPaid(r) ? <Badge variant="success">Bezahlt</Badge> : <Badge variant="outline">Offen</Badge>}
                     </TableCell>
                     <TableCell data-no-row-click="">
-                      <HandoverButton reservationId={r.id} defaultPhone={phone} />
+                      <HandoverButtons reservationId={r.id} defaultPhone={phone} />
                     </TableCell>
                   </TableRow>
                 </ClickableEntry>

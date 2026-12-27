@@ -31,17 +31,7 @@ export const DEPARTURE_CHECKLIST = [
   "Alle Schlüssel bei der Freizeitleitung abgegeben",
 ];
 
-/** Prüfpunkte im Protokoll bei der Anreise */
-export const ARRIVAL_CHECKS = [
-  "Sauberkeit in allen Räumen",
-  "Möbel, Betten und Bettwäsche",
-  "Küche, Geschirr und Geräte",
-  "Bad und WC",
-  "Türen, Fenster und Licht",
-  "Terrasse oder Balkon",
-];
-
-/** Prüfpunkte im Protokoll bei der Abreise */
+/** Punkte im Protokoll bei der Abreise */
 export const RETURN_CHECKS = [
   "Alle Schlüssel zurück",
   "Bettwäsche weggebracht",

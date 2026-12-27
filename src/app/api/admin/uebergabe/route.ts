@@ -4,7 +4,7 @@ import { activeByHouse } from "@/lib/occupancy";
 import { handoverHtml, type HandoverKind } from "@/lib/print/handover";
 import { getActiveEventAdmin, getReservations } from "@/lib/queries/admin";
 
-const KINDS: HandoverKind[] = ["info", "protokoll", "mappe"];
+const KINDS: HandoverKind[] = ["familie", "leitung"];
 
 /**
  * Unterlagen zur Hausübergabe zum Ausdrucken, für alle belegten Häuser oder eine Reservierung.
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
 
   const form = await request.formData();
   const text = (name: string) => String(form.get(name) ?? "").trim().slice(0, 80);
-  const kind = KINDS.find((k) => k === text("kind")) ?? "mappe";
+  const kind = KINDS.find((k) => k === text("kind")) ?? "familie";
   const id = text("id");
 
   const event = await getActiveEventAdmin();
