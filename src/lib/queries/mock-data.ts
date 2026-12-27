@@ -32,6 +32,7 @@ export const mockEvent: Event = {
   tourist_tax_adult_min_age: 18,
   extra_bed_price_per_day: 19,
   max_extra_beds: 2,
+  split_payment_enabled: true,
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
 };

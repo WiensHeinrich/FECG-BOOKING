@@ -34,6 +34,8 @@ export interface Event {
   tourist_tax_adult_min_age: number
   extra_bed_price_per_day: number
   max_extra_beds: number
+  /** Getrennt zahlen möglich (Migration 018), fehlt vor der Migration */
+  split_payment_enabled?: boolean
   created_at: string
   updated_at: string
 }
@@ -96,6 +98,21 @@ export interface Reservation {
   updated_at: string
 }
 
+export type Payer = 1 | 2
+
+/** Anteil einer Familie bei getrennter Zahlung (Migration 018). 1 = Familie der Kontaktperson */
+export interface ReservationShare {
+  reservation_id: string
+  payer: Payer
+  first_name: string
+  last_name: string
+  email: string
+  amount: number
+  payment_reference: string
+  paid_at: string | null
+  created_at: string
+}
+
 export interface Guest {
   id: string
   reservation_id: string
@@ -107,6 +124,8 @@ export interface Guest {
   dietary_notes: string | null
   /** Bereiche, in denen der Gast mithilft (Migration 016) */
   help_areas?: string[] | null
+  /** Familie, zu der der Gast bei getrennter Zahlung gehört (Migration 018) */
+  payer?: Payer
   sort_order: number
   created_at: string
 }

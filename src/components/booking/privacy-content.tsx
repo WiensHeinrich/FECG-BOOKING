@@ -24,7 +24,8 @@ export function PrivacyContent({ contactEmail, reservationValidityDays }: Privac
         <p>
           Zur Reservierung einer Unterkunft erfassen wir von der Kontaktperson Vorname, Nachname,
           E-Mail-Adresse, Handy- oder Telefonnummer und Geschlecht. Reist die Kontaktperson selbst
-          mit, brauchen wir auch ihr Geburtsdatum, sonst ist es freiwillig. Von allen Mitreisenden
+          mit, brauchen wir auch ihr Geburtsdatum, sonst ist es freiwillig. Zahlen zwei Familien
+          getrennt, kommen Name und E-Mail-Adresse der zweiten Familie dazu. Von allen Mitreisenden
           erfassen wir Vorname, Nachname, Geschlecht und Geburtsdatum. Ab 14 Jahren kommen die
           Bereiche dazu, in denen jemand mithelfen kann, zum Beispiel Küche, Musik oder Erste Hilfe.
           Hinweise, zum Beispiel zu Unverträglichkeiten, sind immer freiwillig.
@@ -35,7 +36,7 @@ export function PrivacyContent({ contactEmail, reservationValidityDays }: Privac
         <ul className="list-disc space-y-1 pl-5">
           <li>Zuteilung der Unterkünfte und Organisation der Freizeit (Vertragserfüllung, Art. 6 Abs. 1 lit. b DSGVO).</li>
           <li>Berechnung der Kurtaxe nach dem Alter der Mitreisenden und Abführung an das Feriendorf (rechtliche Verpflichtung gegenüber dem Vermieter, Art. 6 Abs. 1 lit. b und c DSGVO).</li>
-          <li>Versand von Reservierungs-, Zahlungs- und Erinnerungsmails an die Kontaktperson.</li>
+          <li>Versand von Reservierungs-, Zahlungs- und Erinnerungsmails an die Kontaktperson und bei getrennter Zahlung an die zweite Familie. Beide Familien sehen dann Name und Betrag der jeweils anderen.</li>
           <li>Rückfragen zur Buchung und kurzfristige Absprachen per Telefon mit der Kontaktperson (Art. 6 Abs. 1 lit. b DSGVO).</li>
           <li>Einteilung der Mithilfe bei der Freizeit durch das Organisationsteam (Art. 6 Abs. 1 lit. b DSGVO).</li>
           <li>Hinweise zu Unverträglichkeiten oder besonderem Bedarf verarbeiten wir nur, soweit ihr sie freiwillig angebt (Art. 9 Abs. 2 lit. a DSGVO). Sie sind ausschließlich für das Organisationsteam sichtbar.</li>

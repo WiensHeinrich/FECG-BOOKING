@@ -90,10 +90,12 @@ export function StaysPreview({
   houseTypes,
   availability,
   nights,
+  splitPayment = false,
 }: {
   houseTypes: HouseType[];
   availability: Availability[] | null;
   nights: number;
+  splitPayment?: boolean;
 }) {
   // Je Größe nur ein Beispiel, damit die Vorschau die Bandbreite zeigt (z. B. 6, 10 und 5 Personen)
   const preview = houseTypes
@@ -127,7 +129,7 @@ export function StaysPreview({
           />
         ))}
       </div>
-      <ShareHint className="mt-4">
+      <ShareHint className="mt-4" splitPayment={splitPayment}>
         <Link href="/unterkuenfte" className="text-link text-[15px]">
           Passende Unterkunft finden
         </Link>

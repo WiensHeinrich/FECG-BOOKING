@@ -3,8 +3,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { formatCurrency } from "@/lib/utils/format";
 import { sendEmail } from "@/lib/email/send";
 import { cancellationEmail, emailLayout } from "@/lib/email/templates";
+import { loadShares } from "@/lib/queries/shares";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 
 async function hashToken(token: string): Promise<string> {
@@ -72,6 +74,11 @@ export async function publicCancelReservation(
       ? "Persönliche Gründe"
       : trimmedDetails || "Sonstiger Grund";
 
+  // Getrennt zahlen: auch die zweite Familie erfährt von der Stornierung
+  const shares = (await loadShares(supabase, [reservationId])).get(reservationId) ?? [];
+  const second = shares.find((s) => s.payer === 2);
+  const paidShares = shares.filter((s) => s.paid_at);
+
   const fullReason = trimmedDetails && reason !== "sonstiges"
     ? `${reasonText} — ${trimmedDetails}`
     : reasonText;
@@ -105,7 +112,17 @@ export async function publicCancelReservation(
     contactGender: reservation.contact_gender ?? null,
     houseTypeName: ht.house_type.name,
     reason: fullReason,
+    sharePaid: paidShares.some((s) => s.payer === 1),
   });
+  const secondEmail = second
+    ? cancellationEmail({
+        firstName: second.first_name,
+        contactGender: null,
+        houseTypeName: ht.house_type.name,
+        reason: fullReason,
+        sharePaid: Boolean(second.paid_at),
+      })
+    : null;
 
   // 6. Info-E-Mail an Admin
   const adminMail = {
@@ -115,12 +132,20 @@ export async function publicCancelReservation(
       <p><strong>${escHtml(reservation.contact_first_name)}</strong> (${escHtml(reservation.contact_email)}) hat die Reservierung für <strong>${escHtml(ht.house_type.name)}</strong> selbst storniert.</p>
       <p><strong>Grund:</strong> ${escHtml(fullReason)}</p>
       <p>Das Haus wurde automatisch wieder freigegeben.</p>
+      ${
+        paidShares.length > 0
+          ? `<p><strong>Schon bezahlt, Rückzahlung prüfen:</strong> ${paidShares
+              .map((s) => `${escHtml(s.first_name)} ${escHtml(s.last_name)} (${formatCurrency(s.amount)})`)
+              .join(", ")}</p>`
+          : ""
+      }
     `),
   };
 
   // Versand nach der Antwort, aber sicher zu Ende geführt
   after(async () => {
     await sendEmail({ to: reservation.contact_email, ...email }).catch(console.error);
+    if (second && secondEmail) await sendEmail({ to: second.email, ...secondEmail }).catch(console.error);
     await sendEmail(adminMail).catch(console.error);
   });
 

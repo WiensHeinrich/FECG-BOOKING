@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils/format";
+import { SharePayments } from "@/components/admin/share-payments";
 import { ReservationActions } from "@/components/admin/reservation-actions";
 
 export default async function ReservationDetailPage({
@@ -20,6 +21,8 @@ export default async function ReservationDetailPage({
   }
 
   const r = reservation;
+  const isSplit = r.shares.length > 0;
+  const paidShares = r.shares.filter((s) => s.paid_at).length;
 
   return (
     <div className="space-y-6">
@@ -34,7 +37,11 @@ export default async function ReservationDetailPage({
         </div>
         <div className="flex gap-2">
           <StatusBadge status={r.status} />
-          <PaymentBadge status={r.payment_status} />
+          {isSplit && paidShares < r.shares.length ? (
+            <Badge variant="outline">{paidShares} von {r.shares.length} bezahlt</Badge>
+          ) : (
+            <PaymentBadge status={r.payment_status} />
+          )}
         </div>
       </div>
 
@@ -80,7 +87,7 @@ export default async function ReservationDetailPage({
             )}
             <Row label="Gesamtbetrag" value={formatCurrency(r.total_price)} />
             <Row label="Referenz" value={r.payment_reference} />
-            <Row label="Status" value={r.payment_status === "eingegangen" ? "Bezahlt" : "Ausstehend"} />
+            <Row label="Status" value={r.payment_status === "eingegangen" ? "Bezahlt" : isSplit ? `${paidShares} von ${r.shares.length} Anteilen bezahlt` : "Ausstehend"} />
             {r.payment_confirmed_at && (
               <Row label="Bestätigt am" value={formatDateTime(r.payment_confirmed_at)} />
             )}
@@ -122,6 +129,11 @@ export default async function ReservationDetailPage({
                       )}
                     </div>
                     <div className="flex gap-1">
+                      {isSplit && (
+                        <Badge variant="outline" className="text-xs">
+                          zahlt mit {r.shares.find((s) => s.payer === (g.payer ?? 1))?.last_name}
+                        </Badge>
+                      )}
                       {g.is_child && (
                         <Badge variant="secondary" className="text-xs">
                           Kind
@@ -140,6 +152,8 @@ export default async function ReservationDetailPage({
         </Card>
       </div>
 
+      {isSplit && <SharePayments reservationId={r.id} status={r.status} shares={r.shares} />}
+
       <Separator />
 
       {/* Admin-Notizen und Aktionen */}
@@ -148,6 +162,7 @@ export default async function ReservationDetailPage({
         status={r.status}
         paymentStatus={r.payment_status}
         adminNotes={r.admin_notes}
+        splitPayment={isSplit}
       />
     </div>
   );

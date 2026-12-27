@@ -24,6 +24,8 @@ interface StayComparisonProps {
   showFilter?: boolean;
   /** Ziel der Auswahl im Link-Modus */
   selectHref?: (houseType: HouseType) => string;
+  /** Getrennt zahlen ist freigeschaltet */
+  splitPayment?: boolean;
 }
 
 export function StayComparison({
@@ -36,6 +38,7 @@ export function StayComparison({
   title = "Unterkünfte vergleichen",
   showFilter = true,
   selectHref = (ht) => `/anmeldung?unterkunft=${encodeURIComponent(ht.slug)}`,
+  splitPayment = false,
 }: StayComparisonProps) {
   const [persons, setPersons] = useState<number | "all">("all");
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -110,7 +113,7 @@ export function StayComparison({
       </div>
 
       {showFilter && (
-        <ShareHint className="mb-[18px]">
+        <ShareHint className="mb-[18px]" splitPayment={splitPayment}>
           Über die Personenzahl seht ihr, welche Unterkunft für euch passt.
         </ShareHint>
       )}

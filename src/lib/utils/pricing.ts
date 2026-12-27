@@ -44,6 +44,42 @@ function parseDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * Getrennt zahlen: Hauspreis und Zustellbetten nach Personen, dazu die Kurtaxe der eigenen Gäste.
+ * Familie 1 (Kontaktperson) bekommt den Rest, so ergeben beide Anteile immer genau den Gesamtbetrag.
+ * Die Datenbank rechnet nach denselben Regeln (Migration 018).
+ * null, solange noch nicht jeder Gast zugeordnet ist oder eine Familie keine Gäste hat.
+ */
+export function splitBookingPrice({
+  price,
+  guests,
+  startDate,
+  rates,
+  taxPending = false,
+}: {
+  price: BookingPrice;
+  guests: { birth_date?: string | null; payer?: 1 | 2 }[];
+  startDate: string;
+  rates: PricingRates;
+  /** Gäste ohne Geburtsdatum noch nicht mitrechnen */
+  taxPending?: boolean;
+}): { first: number; second: number } | null {
+  const second = guests.filter((g) => g.payer === 2);
+  if (second.length === 0 || guests.length === second.length || guests.some((g) => !g.payer)) return null;
+
+  const toCents = (value: number) => Math.round(value * 100);
+  let taxCents = 0;
+  for (const guest of second) {
+    if (taxPending && getAgeAtDate(guest.birth_date, startDate) === null) continue;
+    const category = getTaxCategory(guest.birth_date, startDate, rates);
+    if (category === "adult") taxCents += toCents(rates.adultRate) * price.nights;
+    else if (category === "child") taxCents += toCents(rates.childRate) * price.nights;
+  }
+  const baseCents = toCents(price.accommodationPrice) + toCents(price.extraBedTotal);
+  const secondCents = Math.round((baseCents * second.length) / guests.length) + taxCents;
+  return { first: (toCents(price.total) - secondCents) / 100, second: secondCents / 100 };
+}
+
 /** Anzahl Nächte zwischen zwei Datumswerten, mindestens 1. */
 export function getNights(startDate: string, endDate: string): number {
   const start = parseDate(startDate);

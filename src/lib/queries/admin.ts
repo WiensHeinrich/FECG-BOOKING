@@ -1,7 +1,9 @@
 import { requireAdminAccess } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadShares } from "@/lib/queries/shares";
 import type {
   Reservation,
+  ReservationShare,
   Guest,
   HouseType,
   House,
@@ -17,7 +19,7 @@ export async function getDashboardStats(eventId: string) {
   const [reservations, waitlist] = await Promise.all([
     supabase
       .from("reservations")
-      .select("status, payment_status, total_price")
+      .select("id, status, payment_status, total_price")
       .eq("event_id", eventId),
     supabase
       .from("waitlist")
@@ -31,14 +33,17 @@ export async function getDashboardStats(eventId: string) {
   const pending = allRes.filter((r) => r.status === "reserviert").length;
   const expired = allRes.filter((r) => r.status === "abgelaufen").length;
   const cancelled = allRes.filter((r) => r.status === "storniert").length;
-  const totalRevenue = allRes
-    .filter((r) => r.payment_status === "eingegangen")
-    .reduce((sum, r) => sum + r.total_price, 0);
+  // Getrennt zahlen: Ein schon bezahlter Anteil zählt als eingegangen, auch wenn der andere noch fehlt
+  const sharesById = await loadShares(supabase, allRes.map((r) => r.id));
+  const received = (r: { id: string; payment_status: string; total_price: number }) => {
+    const shares = sharesById.get(r.id);
+    if (shares) return shares.reduce((sum, s) => sum + (s.paid_at ? s.amount : 0), 0);
+    return r.payment_status === "eingegangen" ? Number(r.total_price) : 0;
+  };
+  const totalRevenue = allRes.reduce((sum, r) => sum + received(r), 0);
   const pendingPayments = allRes
-    .filter(
-      (r) => r.status === "reserviert" && r.payment_status === "ausstehend"
-    )
-    .reduce((sum, r) => sum + r.total_price, 0);
+    .filter((r) => r.status === "reserviert" && r.payment_status === "ausstehend")
+    .reduce((sum, r) => sum + Number(r.total_price) - received(r), 0);
   const waitlistCount = (waitlist.data || []).filter(
     (w) => w.status === "wartend"
   ).length;
@@ -80,9 +85,12 @@ export async function getReservations(eventId: string) {
     return [];
   }
 
-  return data as (Reservation & {
+  const sharesById = await loadShares(supabase, data.map((r) => r.id));
+  return data.map((r) => ({ ...r, shares: sharesById.get(r.id) ?? [] })) as (Reservation & {
     house: House & { house_type: HouseType };
     guests: Guest[];
+    /** zwei Einträge bei getrennter Zahlung, sonst leer */
+    shares: ReservationShare[];
   })[];
 }
 
@@ -112,10 +120,12 @@ export async function getReservation(id: string) {
     return null;
   }
 
-  return data as Reservation & {
+  const shares = (await loadShares(supabase, [id])).get(id) ?? [];
+  return { ...data, shares } as Reservation & {
     house: House & { house_type: HouseType };
     guests: Guest[];
     event: Event;
+    shares: ReservationShare[];
   };
 }
 

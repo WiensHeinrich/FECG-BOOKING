@@ -14,7 +14,16 @@ export const guestSchema = z.object({
   gender: z.enum(["maennlich", "weiblich"]).optional(),
   dietary_notes: z.string().max(500, "Hinweise dürfen maximal 500 Zeichen lang sein").optional(),
   help_areas: z.array(z.enum(HELP_AREA_KEYS)).max(HELP_AREA_KEYS.length).default([]),
+  /** Familie bei getrennter Zahlung, 1 = Familie der Kontaktperson */
+  payer: z.union([z.literal(1), z.literal(2)]).optional(),
   sort_order: z.number().default(0),
+});
+
+/** Zweite Familie, die ihren Anteil selbst überweist */
+export const secondPayerSchema = z.object({
+  first_name: z.string().trim().min(1, "Vorname der zweiten Familie fehlt").max(100, "Vorname zu lang (max. 100 Zeichen)"),
+  last_name: z.string().trim().min(1, "Nachname der zweiten Familie fehlt").max(100, "Nachname zu lang (max. 100 Zeichen)"),
+  email: z.email("Bitte bei der zweiten Familie eine gültige E-Mail-Adresse eingeben").max(254, "E-Mail-Adresse zu lang"),
 });
 
 export const bookingFormSchema = z.object({
@@ -34,9 +43,21 @@ export const bookingFormSchema = z.object({
   contact_birth_date: z.union([isoDate, z.literal("")]).optional(),
   contact_dietary_notes: z.string().max(500, "Hinweise dürfen maximal 500 Zeichen lang sein").optional(),
   guests: z.array(guestSchema).min(1, "Mindestens ein Gast erforderlich").max(50, "Zu viele Gäste"),
+  /** nur bei getrennter Zahlung */
+  second_payer: secondPayerSchema.optional(),
   extra_beds: z.number().int().min(0).max(5).default(0),
   rules_accepted: z.literal(true, "Bitte akzeptiert die Regeln der Gemeindefreizeit"),
-}).refine((data) => data.guests.some((g) => g.help_areas.length > 0), {
+}).refine(
+  (data) =>
+    !data.second_payer ||
+    (data.guests.every((g) => g.payer) &&
+      data.guests.some((g) => g.payer === 1) &&
+      data.guests.some((g) => g.payer === 2)),
+  {
+    message: "Bitte ordnet alle Gäste einer Familie zu, jede Familie braucht mindestens einen Gast",
+    path: ["guests"],
+  }
+).refine((data) => data.guests.some((g) => g.help_areas.length > 0), {
   message: "Bitte wählt mindestens einen Bereich, in dem ihr mithelfen könnt",
   path: ["guests"],
 }).refine(

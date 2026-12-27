@@ -1,11 +1,62 @@
-import type { Event, Guest, House, HouseType, Reservation } from "@/lib/types/database";
+import type { Event, Guest, House, HouseType, Reservation, ReservationShare } from "@/lib/types/database";
 import { formatCurrency } from "@/lib/utils/format";
 import { escapeHtml as esc } from "@/lib/utils/html";
 
 export type PaymentReservation = Reservation & {
   house: House & { house_type: HouseType };
   guests: Guest[];
+  shares: ReservationShare[];
 };
+
+/** Eine erwartete Überweisung. Zahlen zwei Familien getrennt, sind es zwei Einträge. */
+interface Payment {
+  r: PaymentReservation;
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  reference: string;
+  amount: number;
+  guests: number;
+  paid: boolean;
+  paidAt: string | null;
+  note: string | null;
+}
+
+function paymentsOf(r: PaymentReservation): Payment[] {
+  if (r.shares.length === 0) {
+    return [
+      {
+        r,
+        firstName: r.contact_first_name,
+        lastName: r.contact_last_name,
+        phone: r.contact_phone,
+        reference: r.payment_reference,
+        amount: Number(r.total_price),
+        guests: r.guests.length,
+        paid: r.payment_status === "eingegangen",
+        paidAt: r.payment_confirmed_at,
+        note: null,
+      },
+    ];
+  }
+  return r.shares.map((s) => {
+    const other = r.shares.find((o) => o.payer !== s.payer);
+    return {
+      r,
+      firstName: s.first_name,
+      lastName: s.last_name,
+      phone: s.payer === 1 ? r.contact_phone : null,
+      reference: s.payment_reference,
+      amount: s.amount,
+      guests: r.guests.filter((g) => (g.payer ?? 1) === s.payer).length,
+      paid: s.paid_at !== null,
+      paidAt: s.paid_at,
+      note: other
+        ? `Zahlt getrennt, teilt mit ${other.first_name} ${other.last_name}${other.paid_at ? " (bezahlt)" : " (offen)"}`
+        : null,
+    };
+  });
+}
 
 function day(value: string | null | undefined) {
   if (!value) return "–";
@@ -17,30 +68,31 @@ function day(value: string | null | undefined) {
   });
 }
 
-const sum = (list: PaymentReservation[]) => list.reduce((total, r) => total + Number(r.total_price), 0);
+const sum = (list: Payment[]) => list.reduce((total, p) => total + p.amount, 0);
 
 /**
  * Zahlungsliste für die Buchhaltung: erst offene, dann bezahlte Reservierungen, dazu
  * stornierte Buchungen, für die schon Geld eingegangen ist. Mit Kästchen zum Abhaken.
+ * Zahlen zwei Familien getrennt, steht jede Zahlung in einer eigenen Zeile.
  */
 export function paymentListHtml(event: Event, reservations: PaymentReservation[], now: Date): string {
-  const sorted = [...reservations].sort(
-    (a, b) =>
-      a.contact_last_name.localeCompare(b.contact_last_name, "de") ||
-      a.contact_first_name.localeCompare(b.contact_first_name, "de")
-  );
-  const active = sorted.filter((r) => r.status === "reserviert" || r.status === "bestaetigt");
-  const paid = active.filter((r) => r.payment_status === "eingegangen");
-  const open = active.filter((r) => r.payment_status !== "eingegangen");
+  const sorted = reservations
+    .flatMap(paymentsOf)
+    .sort(
+      (a, b) => a.lastName.localeCompare(b.lastName, "de") || a.firstName.localeCompare(b.firstName, "de")
+    );
+  const active = sorted.filter((p) => p.r.status === "reserviert" || p.r.status === "bestaetigt");
+  const paid = active.filter((p) => p.paid);
+  const open = active.filter((p) => !p.paid);
   const refund = sorted.filter(
-    (r) => (r.status === "storniert" || r.status === "abgelaufen") && r.payment_status === "eingegangen"
+    (p) => (p.r.status === "storniert" || p.r.status === "abgelaufen") && p.paid
   );
 
   const table = (
     title: string,
-    list: PaymentReservation[],
+    list: Payment[],
     dateLabel: string,
-    dateCell: (r: PaymentReservation) => string
+    dateCell: (p: Payment) => string
   ) => `<section>
     <h2>${title} (${list.length})</h2>
     ${
@@ -54,17 +106,17 @@ export function paymentListHtml(event: Event, reservations: PaymentReservation[]
       <tbody>
         ${list
           .map(
-            (r) => `<tr>
+            (p) => `<tr>
           <td class="check"><span class="box"></span></td>
-          <td><strong>${esc(r.contact_last_name)}, ${esc(r.contact_first_name)}</strong>${
-            r.contact_phone ? `<br><small>Tel. ${esc(r.contact_phone)}</small>` : ""
-          }</td>
-          <td>${esc(r.payment_reference)}</td>
-          <td>${esc(r.house.house_type.name)}<br><small>${esc(r.house.label || `Haus ${r.house.house_number}`)} · ${
-            r.guests.length
-          } Gäste</small></td>
-          <td>${dateCell(r)}</td>
-          <td class="amount"><strong>${formatCurrency(Number(r.total_price))}</strong></td>
+          <td><strong>${esc(p.lastName)}, ${esc(p.firstName)}</strong>${
+            p.phone ? `<br><small>Tel. ${esc(p.phone)}</small>` : ""
+          }${p.note ? `<br><small>${esc(p.note)}</small>` : ""}</td>
+          <td>${esc(p.reference)}</td>
+          <td>${esc(p.r.house.house_type.name)}<br><small>${esc(p.r.house.label || `Haus ${p.r.house.house_number}`)} · ${
+            p.guests
+          } ${p.guests === 1 ? "Gast" : "Gäste"}</small></td>
+          <td>${dateCell(p)}</td>
+          <td class="amount"><strong>${formatCurrency(p.amount)}</strong></td>
         </tr>`
           )
           .join("")}
@@ -119,15 +171,15 @@ export function paymentListHtml(event: Event, reservations: PaymentReservation[]
     <div>Noch offen (${open.length})<strong>${formatCurrency(sum(open))}</strong></div>
   </div>
   <p class="note">Konto: ${esc(event.bank_account_holder)} · IBAN ${esc(event.bank_iban)}</p>
-  ${table("Noch offen", open, "Zahlbar bis", (r) =>
-    new Date(r.expires_at) < now
-      ? `<span class="late">${day(r.expires_at)}<br>Frist abgelaufen</span>`
-      : day(r.expires_at)
+  ${table("Noch offen", open, "Zahlbar bis", (p) =>
+    new Date(p.r.expires_at) < now
+      ? `<span class="late">${day(p.r.expires_at)}<br>Frist abgelaufen</span>`
+      : day(p.r.expires_at)
   )}
-  ${table("Bezahlt", paid, "Eingetragen am", (r) => day(r.payment_confirmed_at))}
+  ${table("Bezahlt", paid, "Eingetragen am", (p) => day(p.paidAt))}
   ${
     refund.length > 0
-      ? table("Storniert, aber bezahlt: Rückzahlung prüfen", refund, "Storniert am", (r) => day(r.cancelled_at))
+      ? table("Storniert, aber bezahlt: Rückzahlung prüfen", refund, "Storniert am", (p) => day(p.r.cancelled_at))
       : ""
   }
   <script>window.onload = function () { window.print(); }</script>

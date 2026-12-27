@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/send";
-import { emailLayout, paymentReminderEmail } from "@/lib/email/templates";
+import { emailLayout, otherShareOpenEmail, paymentReminderEmail } from "@/lib/email/templates";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
+import { loadShares } from "@/lib/queries/shares";
+import { formatCurrency } from "@/lib/utils/format";
 import { escapeHtml } from "@/lib/utils/html";
 
 export async function GET(request: NextRequest) {
@@ -35,6 +37,7 @@ export async function GET(request: NextRequest) {
     .gt("expires_at", new Date().toISOString());
 
   if (soonExpiring && soonExpiring.length > 0) {
+    const sharesById = await loadShares(supabase, soonExpiring.map((r) => r.id));
     for (const r of soonExpiring) {
       if (r.admin_notes?.includes("[reminder-sent]")) continue;
 
@@ -45,19 +48,59 @@ export async function GET(request: NextRequest) {
         bank_bic: string | null;
       };
 
-      const email = paymentReminderEmail({
-        firstName: r.contact_first_name,
-        contactGender: (r as unknown as { contact_gender: string | null }).contact_gender ?? null,
-        houseTypeName: ht.house_type.name,
-        totalPrice: r.total_price,
-        paymentReference: r.payment_reference,
-        expiresAt: r.expires_at,
-        bankAccountHolder: ev.bank_account_holder,
-        bankIban: ev.bank_iban,
-        bankBic: ev.bank_bic,
-      });
+      const contactGender = (r as unknown as { contact_gender: string | null }).contact_gender ?? null;
+      const shares = sharesById.get(r.id);
 
-      sendEmail({ to: r.contact_email, ...email }).catch(console.error);
+      // Eine gemeinsame Zahlung, oder bei getrennter Zahlung jede Familie, deren Anteil noch fehlt
+      const open = shares
+        ? shares
+            .filter((s) => !s.paid_at)
+            .map((s) => ({
+              email: s.email,
+              firstName: s.first_name,
+              contactGender: s.payer === 1 ? contactGender : null,
+              amount: s.amount,
+              reference: s.payment_reference,
+            }))
+        : [
+            {
+              email: r.contact_email,
+              firstName: r.contact_first_name,
+              contactGender,
+              amount: r.total_price,
+              reference: r.payment_reference,
+            },
+          ];
+
+      for (const p of open) {
+        const email = paymentReminderEmail({
+          firstName: p.firstName,
+          contactGender: p.contactGender,
+          houseTypeName: ht.house_type.name,
+          totalPrice: p.amount,
+          paymentReference: p.reference,
+          expiresAt: r.expires_at,
+          bankAccountHolder: ev.bank_account_holder,
+          bankIban: ev.bank_iban,
+          bankBic: ev.bank_bic,
+          split: Boolean(shares),
+        });
+        await sendEmail({ to: p.email, ...email });
+      }
+
+      // Die Kontaktperson hat bezahlt, die zweite Familie noch nicht: kurz Bescheid geben
+      const second = shares?.find((s) => s.payer === 2);
+      if (second && !second.paid_at && shares?.find((s) => s.payer === 1)?.paid_at) {
+        const info = otherShareOpenEmail({
+          firstName: r.contact_first_name,
+          contactGender,
+          houseTypeName: ht.house_type.name,
+          otherName: `${second.first_name} ${second.last_name}`,
+          otherAmount: second.amount,
+          expiresAt: r.expires_at,
+        });
+        await sendEmail({ to: r.contact_email, ...info });
+      }
 
       await supabase
         .from("reservations")
@@ -90,11 +133,16 @@ export async function GET(request: NextRequest) {
     );
 
     if (overdueToNotify.length > 0) {
+      const sharesById = await loadShares(supabase, overdueToNotify.map((r) => r.id));
       const lines = overdueToNotify.map((r) => {
+        const openShares = (sharesById.get(r.id) ?? [])
+          .filter((s) => !s.paid_at)
+          .map((s) => `${escapeHtml(s.first_name)} ${escapeHtml(s.last_name)} (${formatCurrency(s.amount)})`)
+          .join(", ");
         const ht = r.house as unknown as { house_type: { name: string } };
         const expiryDate = new Date(r.expires_at).toLocaleDateString("de-DE");
         return `<tr>
-          <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${escapeHtml(r.contact_first_name)} ${escapeHtml(r.contact_last_name)}</td>
+          <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${escapeHtml(r.contact_first_name)} ${escapeHtml(r.contact_last_name)}${openShares ? `<br>Zahlt getrennt, offen: ${openShares}` : ""}</td>
           <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${escapeHtml(r.contact_email)}</td>
           <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${escapeHtml(ht.house_type.name)}</td>
           <td style="font-family:Arial,Helvetica,sans-serif;font-size:14px;padding:6px;border-bottom:1px solid #eee;">${expiryDate}</td>

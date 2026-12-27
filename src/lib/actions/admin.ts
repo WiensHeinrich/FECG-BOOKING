@@ -3,13 +3,26 @@
 import { requireAdminAccess } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { sendEmail } from "@/lib/email/send";
-import { bookingConfirmedEmail, reservationConfirmationEmail, cancellationEmail } from "@/lib/email/templates";
+import {
+  bookingConfirmedEmail,
+  cancellationEmail,
+  reservationConfirmationEmail,
+  shareReceivedEmail,
+} from "@/lib/email/templates";
+import { loadShares } from "@/lib/queries/shares";
+import type { Payer } from "@/lib/types/database";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 
 export async function confirmPayment(reservationId: string) {
   await requireAdminAccess();
   const supabase = createAdminClient();
+
+  const shares = (await loadShares(supabase, [reservationId])).get(reservationId);
+  if (shares) {
+    return { error: "Hier zahlen zwei Familien getrennt. Bitte jede Zahlung einzeln bestätigen." };
+  }
 
   const { error } = await supabase
     .from("reservations")
@@ -40,8 +53,128 @@ export async function confirmPayment(reservationId: string) {
       houseLabel: `Haus ${ht.house_number}`,
       totalPrice: reservation.total_price,
     });
-    sendEmail({ to: reservation.contact_email, ...email }).catch(console.error);
+    after(() => sendEmail({ to: reservation.contact_email, ...email }));
   }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/reservierungen");
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+/**
+ * Getrennt zahlen: Zahlung einer Familie bestätigen.
+ * Fest gebucht (Status "bestaetigt") ist das Haus erst, wenn beide bezahlt haben.
+ */
+export async function confirmSharePayment(reservationId: string, payer: Payer) {
+  await requireAdminAccess();
+  const supabase = createAdminClient();
+
+  const { data: reservation } = await supabase
+    .from("reservations")
+    .select("status, expires_at, contact_gender, house:houses!inner(house_number, house_type:house_types!inner(name))")
+    .eq("id", reservationId)
+    .single();
+
+  if (!reservation) return { error: "Reservierung nicht gefunden." };
+  if (reservation.status !== "reserviert") {
+    return { error: "Zahlungen lassen sich nur bei reservierten Unterkünften bestätigen." };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("reservation_shares")
+    .update({ paid_at: new Date().toISOString() })
+    .eq("reservation_id", reservationId)
+    .eq("payer", payer)
+    .is("paid_at", null)
+    .select("payer");
+
+  if (error) return { error: "Zahlung konnte nicht bestätigt werden." };
+  if (!updated || updated.length === 0) return { error: "Diese Zahlung ist schon bestätigt." };
+
+  const shares = (await loadShares(supabase, [reservationId])).get(reservationId) ?? [];
+  const allPaid = shares.length === 2 && shares.every((s) => s.paid_at);
+
+  if (allPaid) {
+    const { error: statusError } = await supabase
+      .from("reservations")
+      .update({
+        status: "bestaetigt",
+        payment_status: "eingegangen",
+        payment_confirmed_at: new Date().toISOString(),
+      })
+      .eq("id", reservationId);
+
+    if (statusError) {
+      // Haken zurücknehmen, damit der Knopf wieder erscheint und nichts halb gespeichert bleibt
+      await supabase
+        .from("reservation_shares")
+        .update({ paid_at: null })
+        .eq("reservation_id", reservationId)
+        .eq("payer", payer);
+      return { error: "Zahlung konnte nicht bestätigt werden." };
+    }
+  }
+
+  const ht = reservation.house as unknown as { house_number: number; house_type: { name: string } };
+  const genderOf = (p: Payer) => (p === 1 ? (reservation.contact_gender ?? null) : null);
+
+  after(async () => {
+    if (allPaid) {
+      for (const s of shares) {
+        const email = bookingConfirmedEmail({
+          firstName: s.first_name,
+          contactGender: genderOf(s.payer),
+          houseTypeName: ht.house_type.name,
+          houseLabel: `Haus ${ht.house_number}`,
+          totalPrice: s.amount,
+          split: true,
+        });
+        await sendEmail({ to: s.email, ...email });
+      }
+      return;
+    }
+    const paid = shares.find((s) => s.payer === payer);
+    const open = shares.find((s) => s.payer !== payer);
+    if (!paid || !open) return;
+    const email = shareReceivedEmail({
+      firstName: paid.first_name,
+      contactGender: genderOf(paid.payer),
+      houseTypeName: ht.house_type.name,
+      amount: paid.amount,
+      otherName: `${open.first_name} ${open.last_name}`,
+      expiresAt: reservation.expires_at,
+    });
+    await sendEmail({ to: paid.email, ...email });
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/reservierungen");
+  revalidatePath("/", "layout");
+  return { success: true, booked: allPaid };
+}
+
+/** Getrennt zahlen: Zahlung einer Familie zurücknehmen. Eine feste Buchung wird wieder zur Reservierung. */
+export async function revertSharePayment(reservationId: string, payer: Payer) {
+  await requireAdminAccess();
+  const supabase = createAdminClient();
+
+  // Zuerst die feste Buchung aufheben, dann den Haken: So ist nie ein Haus mit offener Zahlung fest gebucht
+  const { error: statusError } = await supabase
+    .from("reservations")
+    .update({ status: "reserviert", payment_status: "ausstehend", payment_confirmed_at: null })
+    .eq("id", reservationId)
+    .eq("status", "bestaetigt");
+
+  if (statusError) return { error: "Zahlung konnte nicht zurückgenommen werden." };
+
+  const { error } = await supabase
+    .from("reservation_shares")
+    .update({ paid_at: null })
+    .eq("reservation_id", reservationId)
+    .eq("payer", payer);
+
+  if (error) return { error: "Zahlung konnte nicht zurückgenommen werden." };
 
   revalidatePath("/admin");
   revalidatePath("/admin/reservierungen");
@@ -72,6 +205,7 @@ export async function cancelReservation(
     .select("house_id, contact_first_name, contact_email, contact_gender, house:houses!inner(house_type:house_types!inner(name))")
     .eq("id", reservationId)
     .single();
+  const shares = (await loadShares(supabase, [reservationId])).get(reservationId) ?? [];
 
   const { error } = await supabase
     .from("reservations")
@@ -102,8 +236,21 @@ export async function cancelReservation(
       contactGender: reservation.contact_gender ?? null,
       houseTypeName: ht.house_type.name,
       reason: reasonText,
+      sharePaid: Boolean(shares.find((s) => s.payer === 1)?.paid_at),
     });
-    sendEmail({ to: reservation.contact_email, ...email }).catch(console.error);
+    const second = shares.find((s) => s.payer === 2);
+    after(async () => {
+      await sendEmail({ to: reservation.contact_email, ...email });
+      if (!second) return;
+      const secondEmail = cancellationEmail({
+        firstName: second.first_name,
+        contactGender: null,
+        houseTypeName: ht.house_type.name,
+        reason: reasonText,
+        sharePaid: Boolean(second.paid_at),
+      });
+      await sendEmail({ to: second.email, ...secondEmail });
+    });
   }
 
   revalidatePath("/admin");
@@ -212,6 +359,9 @@ export async function revertReservationStatus(reservationId: string) {
   }
 
   if (reservation.status === "bestaetigt") {
+    if ((await loadShares(supabase, [reservationId])).has(reservationId)) {
+      return { error: "Hier zahlen zwei Familien getrennt. Bitte die einzelne Zahlung zurücknehmen." };
+    }
     // Bestätigt → zurück auf "reserviert" + Zahlung "ausstehend"
     const { error } = await supabase
       .from("reservations")

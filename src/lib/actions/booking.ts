@@ -14,10 +14,13 @@ import { sendEmail } from "@/lib/email/send";
 import {
   reservationConfirmationEmail,
   adminNewReservationEmail,
+  secondPayerReservationEmail,
   type PriceBreakdown,
 } from "@/lib/email/templates";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 import type { Reservation } from "@/lib/types/database";
+import { loadShares } from "@/lib/queries/shares";
+import { formatDateRange } from "@/lib/utils/format";
 import { dbMessage } from "@/lib/utils/db-messages";
 
 interface ReservationResult {
@@ -33,7 +36,7 @@ async function sendReservationEmails(data: BookingFormData, result: ReservationR
   const [{ data: event }, { data: houseType }, { data: reservation }] = await Promise.all([
     supabase
       .from("events")
-      .select("bank_account_holder, bank_iban, bank_bic")
+      .select("bank_account_holder, bank_iban, bank_bic, start_date, end_date")
       .eq("id", data.event_id)
       .single(),
     supabase.from("house_types").select("name").eq("id", data.house_type_id).single(),
@@ -75,6 +78,22 @@ async function sendReservationEmails(data: BookingFormData, result: ReservationR
     nights: r.pricing_nights,
   };
 
+  // Getrennt zahlen: Beträge und Verwendungszwecke stehen in der Datenbank
+  const shares = data.second_payer
+    ? ((await loadShares(supabase, [result.id])).get(result.id) ?? [])
+    : [];
+  const shareMails = shares.map((s) => ({
+    name: `${s.first_name} ${s.last_name}`,
+    amount: s.amount,
+    paymentReference: s.payment_reference,
+    email: s.email,
+  }));
+  const [own, other] = shareMails;
+  if (data.second_payer && !other) {
+    // Lieber keine Mail als eine mit dem falschen Betrag
+    throw new Error(`Anteile fehlen bei getrennter Zahlung: ${result.id}`);
+  }
+
   const email = reservationConfirmationEmail({
     firstName: data.contact_first_name,
     lastName: data.contact_last_name,
@@ -92,9 +111,28 @@ async function sendReservationEmails(data: BookingFormData, result: ReservationR
     bankBic: event.bank_bic,
     confirmationUrl,
     guests: guestData,
+    split: other ? { own, other } : null,
   });
 
   await sendEmail({ to: data.contact_email, ...email });
+
+  if (data.second_payer && other) {
+    const secondEmail = secondPayerReservationEmail({
+      firstName: data.second_payer.first_name,
+      contactName: own.name,
+      houseTypeName: houseType.name,
+      houseLabel: r.house.label || `Haus ${r.house.house_number}`,
+      dates: formatDateRange(event.start_date, event.end_date),
+      own: other,
+      other: own,
+      expiresAt: result.expires_at,
+      bankAccountHolder: event.bank_account_holder,
+      bankIban: event.bank_iban,
+      bankBic: event.bank_bic,
+      guests: guestData.filter((_, i) => data.guests[i].payer === 2),
+    });
+    await sendEmail({ to: data.second_payer.email, ...secondEmail });
+  }
 
   const adminEmail = adminNewReservationEmail({
     firstName: data.contact_first_name,
@@ -107,6 +145,7 @@ async function sendReservationEmails(data: BookingFormData, result: ReservationR
     breakdown,
     paymentReference: result.payment_reference,
     guests: guestData,
+    shares: shareMails,
   });
   await sendEmail({ to: ADMIN_EMAIL, ...adminEmail });
 }
@@ -150,6 +189,8 @@ export async function createReservation(formData: BookingFormInput) {
       p_rules_accepted: data.rules_accepted,
       // nur mitschicken, wenn ein Wunschhaus gewählt wurde (Funktion aus Migration 015)
       ...(data.house_id ? { p_house_id: data.house_id } : {}),
+      // nur bei getrennter Zahlung (Funktion aus Migration 018)
+      ...(data.second_payer ? { p_second_payer: data.second_payer } : {}),
     });
 
   // Buchen zwei Familien im selben Moment, greifen beide nach demselben Haus und die

@@ -6,7 +6,16 @@ import { cn } from "@/lib/utils";
  * Hinweis, dass sich mehrere Familien jede Unterkunft teilen können.
  * Steht auf der Startseite, bei den Unterkünften, am Lageplan und in der Anmeldung.
  */
-export function ShareHint({ children, className }: { children?: ReactNode; className?: string }) {
+export function ShareHint({
+  children,
+  className,
+  splitPayment = false,
+}: {
+  children?: ReactNode;
+  className?: string;
+  /** Getrennt zahlen ist freigeschaltet (Migration 018) */
+  splitPayment?: boolean;
+}) {
   return (
     <div
       data-share-hint=""
@@ -19,7 +28,10 @@ export function ShareHint({ children, className }: { children?: ReactNode; class
       <p>
         <strong className="font-semibold">Unterkunft teilen:</strong> Jede Unterkunft könnt ihr euch
         mit anderen teilen und gemeinsam buchen, egal ob zwei Familien oder mehr. Entscheidend ist nur,
-        dass die Personenzahl zur Unterkunft passt. Eine Person meldet alle an und überweist den Betrag.
+        dass die Personenzahl zur Unterkunft passt. Eine Person meldet alle an.{" "}
+        {splitPayment
+          ? "Den Betrag überweist ihr zusammen oder zwei Familien zahlen getrennt."
+          : "Sie überweist auch den Betrag."}
         {children && <> {children}</>}
       </p>
     </div>

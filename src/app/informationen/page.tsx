@@ -152,7 +152,7 @@ export default async function InformationenPage() {
     },
     {
       q: "Wie bezahlen wir unsere Unterkunft?",
-      a: `Hauspreis und Kurtaxe werden zusammen vorab überwiesen. Im Hauspreis sind die Endreinigung und der Anteil an Großküche und Gemeinschaftsräumen enthalten. Nach der Reservierung seht ihr Gesamtbetrag, Bankverbindung und Verwendungszweck auf der Bestätigungsseite und per E-Mail. Die Reservierung bleibt ${event.reservation_validity_days} Tage gültig und wird mit dem Zahlungseingang verbindlich. Die Kurtaxe (${formatCurrency(rates.adultRate)} pro Person und Tag ab ${rates.adultMinAge} Jahren, ${formatCurrency(rates.childRate)} von ${rates.childMinAge} bis ${rates.adultMinAge - 1} Jahren) führt das Freizeitteam gesammelt an das Feriendorf ab.`,
+      a: `Hauspreis und Kurtaxe werden zusammen vorab überwiesen. Im Hauspreis sind die Endreinigung und der Anteil an Großküche und Gemeinschaftsräumen enthalten. Nach der Reservierung seht ihr Gesamtbetrag, Bankverbindung und Verwendungszweck auf der Bestätigungsseite und per E-Mail. Die Reservierung bleibt ${event.reservation_validity_days} Tage gültig und wird mit dem Zahlungseingang verbindlich.${event.split_payment_enabled ? " Teilen sich zwei Familien eine Unterkunft, können sie getrennt zahlen: Einfach bei der Anmeldung ankreuzen, dann bekommt jede Familie eine eigene E-Mail mit ihrem Betrag. Fest gebucht ist das Haus, wenn beide bezahlt haben." : ""} Die Kurtaxe (${formatCurrency(rates.adultRate)} pro Person und Tag ab ${rates.adultMinAge} Jahren, ${formatCurrency(rates.childRate)} von ${rates.childMinAge} bis ${rates.adultMinAge - 1} Jahren) führt das Freizeitteam gesammelt an das Feriendorf ab.`,
     },
     {
       q: "Wie funktioniert die Anreise ins autofreie Dorf?",

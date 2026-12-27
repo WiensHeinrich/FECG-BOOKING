@@ -68,6 +68,7 @@ export default async function UnterkuenftePage() {
           availability={availability}
           rates={rates}
           nights={nights}
+          splitPayment={event.split_payment_enabled === true}
         />
       </section>
 
@@ -80,7 +81,7 @@ export default async function UnterkuenftePage() {
             : "Tippt ein Haus im Plan an: Ihr seht sofort, welche Unterkunft es ist, und könnt sie direkt buchen."}{" "}
           Über die Farben unter dem Plan lassen sich alle Häuser einer Art hervorheben.
         </p>
-        <ShareHint className="mb-[18px]">
+        <ShareHint className="mb-[18px]" splitPayment={event.split_payment_enabled === true}>
           Im Plan seht ihr auch, welche Häuser nebeneinander liegen.
         </ShareHint>
         <SitePlan

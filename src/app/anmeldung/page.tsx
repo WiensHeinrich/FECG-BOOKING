@@ -95,6 +95,7 @@ export default async function AnmeldungPage({ searchParams }: Props) {
           reservationValidityDays={event.reservation_validity_days}
           contactEmail={event.contact_email ?? siteConfig.contactEmail}
           rates={rates}
+          splitPaymentEnabled={event.split_payment_enabled === true}
           initialHouseTypeId={initial?.id ?? null}
           initialHouseNumber={initial ? houseNumber : null}
         />

@@ -66,6 +66,11 @@ export default async function ReservierungenPage() {
                     <p className="text-xs text-muted-foreground">
                       {r.contact_email}
                     </p>
+                    {r.shares[1] && (
+                      <p className="text-xs text-muted-foreground">
+                        teilt und zahlt getrennt mit {r.shares[1].first_name} {r.shares[1].last_name}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell>
                     <span className="text-sm">
@@ -83,7 +88,13 @@ export default async function ReservierungenPage() {
                     <StatusBadge status={r.status} />
                   </TableCell>
                   <TableCell>
-                    <PaymentBadge status={r.payment_status} />
+                    {r.shares.length > 0 && r.shares.some((s) => !s.paid_at) ? (
+                      <Badge variant="outline">
+                        {r.shares.filter((s) => s.paid_at).length} von {r.shares.length} bezahlt
+                      </Badge>
+                    ) : (
+                      <PaymentBadge status={r.payment_status} />
+                    )}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {r.status === "reserviert"

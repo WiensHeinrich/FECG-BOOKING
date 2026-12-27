@@ -18,6 +18,18 @@ interface GuestInfo {
   is_child: boolean;
   gender: string | null;
   dietary_notes: string | null;
+  payer?: 1 | 2;
+}
+
+/** Anteil einer Familie bei getrennter Zahlung */
+interface ShareInfo {
+  payer: 1 | 2;
+  first_name: string;
+  last_name: string;
+  email: string;
+  amount: number;
+  payment_reference: string;
+  paid: boolean;
 }
 
 interface Props {
@@ -37,6 +49,21 @@ function formatBirthDate(date: string | null) {
     month: "2-digit",
     year: "numeric",
   });
+}
+
+function TransferLines({ reference, amount }: { reference: string; amount: number }) {
+  return (
+    <>
+      <div className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-4">
+        <span className="text-muted-foreground">Verwendungszweck</span>
+        <span className="break-words font-semibold">{reference}</span>
+      </div>
+      <div className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-4">
+        <span className="text-muted-foreground">Betrag</span>
+        <span className="font-semibold">{formatCurrency(amount)}</span>
+      </div>
+    </>
+  );
 }
 
 export default async function BestaetigungPage({ searchParams }: Props) {
@@ -84,6 +111,7 @@ export default async function BestaetigungPage({ searchParams }: Props) {
         extra_beds?: number | null;
         extra_bed_total?: number | null;
         pricing_nights?: number | null;
+        shares_json?: ShareInfo[];
       }
     | undefined;
 
@@ -98,6 +126,9 @@ export default async function BestaetigungPage({ searchParams }: Props) {
   }
 
   const guests: GuestInfo[] = reservation.guests_json || [];
+  const shares: ShareInfo[] = reservation.shares_json ?? [];
+  const isSplit = shares.length > 0;
+  const guestShare = (guest: GuestInfo) => shares.find((s) => s.payer === (guest.payer ?? 1));
 
   return (
     <div className="container mx-auto px-4 py-12">
@@ -116,7 +147,7 @@ export default async function BestaetigungPage({ searchParams }: Props) {
               <CheckCircle2 className="mx-auto h-16 w-16 text-[#00ADD6]" />
               <h1 className="page-title mt-4">Buchung bestätigt!</h1>
               <p className="mt-2 text-muted-foreground">
-                Eure Zahlung ist eingegangen. Wir freuen uns auf euch!
+                {isSplit ? "Beide Familien haben bezahlt." : "Eure Zahlung ist eingegangen."} Wir freuen uns auf euch!
               </p>
             </>
           ) : (
@@ -124,11 +155,19 @@ export default async function BestaetigungPage({ searchParams }: Props) {
               <CheckCircle2 className="mx-auto h-16 w-16 text-[#00ADD6]" />
               <h1 className="page-title mt-4">Reservierung erfolgreich!</h1>
               <p className="mt-2 text-muted-foreground">
-                Eure Reservierung wurde erstellt. Bitte überweist den Gesamtbetrag
-                aus Hauspreis und Kurtaxe bis spätestens zum angegebenen Datum.
+                {isSplit
+                  ? "Wir halten das Haus für euch zurück. Bitte überweist beide Anteile bis spätestens zum angegebenen Datum. Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben."
+                  : "Eure Reservierung wurde erstellt. Bitte überweist den Gesamtbetrag aus Hauspreis und Kurtaxe bis spätestens zum angegebenen Datum."}
               </p>
               <p className="mx-auto mt-3 max-w-[52ch] rounded-lg bg-sage px-4 py-3 text-[15px] leading-[1.55]">
                 Die Bestätigung haben wir an <strong>{reservation.contact_email}</strong> geschickt.
+                {shares[1] && (
+                  <>
+                    {" "}
+                    {shares[1].first_name} {shares[1].last_name} bekommt eine eigene E-Mail an{" "}
+                    <strong>{shares[1].email}</strong>.
+                  </>
+                )}{" "}
                 Nichts angekommen? Schaut bitte auch im Spam-Ordner nach und markiert die Mail dort
                 als „Kein Spam“.
               </p>
@@ -244,6 +283,11 @@ export default async function BestaetigungPage({ searchParams }: Props) {
                         )}
                       </div>
                       <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                        {isSplit && (
+                          <span className="col-span-2">
+                            Zahlt mit {guestShare(guest)?.first_name} {guestShare(guest)?.last_name}
+                          </span>
+                        )}
                         <span>Geburtsdatum: {formatBirthDate(guest.birth_date)}</span>
                         <span>Geschlecht: {formatGender(guest.gender)}</span>
                         {guest.dietary_notes && (
@@ -290,30 +334,56 @@ export default async function BestaetigungPage({ searchParams }: Props) {
                   <span>{reservation.bank_bic}</span>
                 </div>
               )}
-              <div className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-4">
-                <span className="text-muted-foreground">Verwendungszweck</span>
-                <span className="break-words font-semibold">
-                  {reservation.payment_reference}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-4">
-                <span className="text-muted-foreground">Betrag</span>
-                <span className="font-semibold">
-                  {formatCurrency(reservation.total_price)}
-                </span>
-              </div>
+              {!isSplit && (
+                <TransferLines reference={reservation.payment_reference} amount={reservation.total_price} />
+              )}
             </div>
 
+            {isSplit && (
+              <div className="mt-3 space-y-3" data-shares="">
+                {shares.map((s) => (
+                  <div key={s.payer} className="rounded-md border bg-card p-4 text-base">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <h3 className="font-semibold">
+                        Anteil {s.first_name} {s.last_name}
+                      </h3>
+                      <span
+                        className={
+                          s.paid
+                            ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-medium text-emerald-800"
+                            : "rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-medium text-amber-800"
+                        }
+                      >
+                        {s.paid ? "Bezahlt" : "Offen"}
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      <TransferLines reference={s.payment_reference} amount={s.amount} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <p className="mt-4 text-sm text-muted-foreground">
-              Bitte gebt unbedingt den <strong>Verwendungszweck</strong> an, damit wir eure
-              Zahlung zuordnen können.
+              {isSplit ? (
+                <>
+                  Jede Familie überweist ihren Anteil mit dem eigenen <strong>Verwendungszweck</strong>,
+                  damit wir die Zahlungen zuordnen können.
+                </>
+              ) : (
+                <>
+                  Bitte gebt unbedingt den <strong>Verwendungszweck</strong> an, damit wir eure Zahlung
+                  zuordnen können.
+                </>
+              )}
             </p>
               </>
             )}
 
             {reservation.status === "bestaetigt" && (
               <p className="text-base text-muted-foreground">
-                Eure Zahlung ist eingegangen, es ist nichts weiter zu tun.
+                {isSplit ? "Beide Anteile sind eingegangen" : "Eure Zahlung ist eingegangen"}, es ist nichts weiter zu tun.
               </p>
             )}
 

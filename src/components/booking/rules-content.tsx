@@ -39,7 +39,7 @@ export function RulesContent({ reservationValidityDays }: RulesContentProps) {
       <p>Nur durch die Erlaubnis der Freizeitleitung dürfen die Regeln geändert werden. Hierbei handelt es sich jedoch nicht um grundlegende Regeln.</p>
 
       <h3 className="font-bold text-foreground">§10 Zahlung</h3>
-      <p>Die Zahlung des Hausbeitrags und der Kurtaxe erfolgt per Überweisung innerhalb von {reservationValidityDays} Tagen nach Reservierung. Die Kurtaxe führt der Verein gesammelt an das Feriendorf ab.</p>
+      <p>Die Zahlung des Hausbeitrags und der Kurtaxe erfolgt per Überweisung innerhalb von {reservationValidityDays} Tagen nach Reservierung. Die Kurtaxe führt der Verein gesammelt an das Feriendorf ab. Teilen sich zwei Familien eine Unterkunft und zahlen getrennt, ist sie erst fest gebucht, wenn beide Anteile eingegangen sind.</p>
 
       <h3 className="font-bold text-foreground">§11 Stornierung</h3>
       <p>Eine Stornierung ist grundsätzlich nicht möglich. Sollte ein Teilnehmer nicht mehr teilnehmen können, muss er eigenständig für Ersatz sorgen. Alternativ kann die Freizeitleitung kontaktiert werden, wir werden gemeinsam versuchen, einen Ersatz zu finden.</p>

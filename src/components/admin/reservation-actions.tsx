@@ -21,11 +21,14 @@ export function ReservationActions({
   status,
   paymentStatus,
   adminNotes,
+  splitPayment = false,
 }: {
   reservationId: string;
   status: string;
   paymentStatus: string;
   adminNotes: string | null;
+  /** zwei Familien zahlen getrennt: Zahlungen werden oben einzeln bestätigt */
+  splitPayment?: boolean;
 }) {
   const router = useRouter();
   const [notes, setNotes] = useState(adminNotes || "");
@@ -114,7 +117,7 @@ export function ReservationActions({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap gap-3">
-              {paymentStatus === "ausstehend" && (
+              {paymentStatus === "ausstehend" && !splitPayment && (
                 <Button
                   onClick={() =>
                     handleAction(
@@ -248,7 +251,7 @@ export function ReservationActions({
       )}
 
       {/* Rückgängig-Button für "bestätigt" oder "storniert" */}
-      {(status === "bestaetigt" || status === "storniert") && (
+      {((status === "bestaetigt" && !splitPayment) || status === "storniert") && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Aktionen</CardTitle>

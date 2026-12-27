@@ -12,6 +12,7 @@ import {
   calculateBookingPrice,
   getAgeAtDate,
   getNights,
+  splitBookingPrice,
   type PricingRates,
 } from "@/lib/utils/pricing";
 import type { Availability, HouseStatus, HouseType } from "@/lib/types/database";
@@ -48,6 +49,8 @@ interface BookingWizardProps {
   reservationValidityDays: number;
   contactEmail: string;
   rates: PricingRates;
+  /** Zwei Familien können getrennt zahlen (Migration 018) */
+  splitPaymentEnabled?: boolean;
   initialHouseTypeId?: string | null;
   /** im Lageplan gewähltes Haus (Hausnummer innerhalb der Unterkunftsart) */
   initialHouseNumber?: number | null;
@@ -84,6 +87,7 @@ export function BookingWizard({
   reservationValidityDays,
   contactEmail,
   rates,
+  splitPaymentEnabled = false,
   initialHouseTypeId = null,
   initialHouseNumber = null,
 }: BookingWizardProps) {
@@ -116,6 +120,9 @@ export function BookingWizard({
   });
   const [openGuests, setOpenGuests] = useState<Set<number>>(() => new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]));
   const [extraBeds, setExtraBeds] = useState(0);
+  // Getrennt zahlen: Familie 1 ist die Kontaktperson, für Familie 2 brauchen wir Name und E-Mail
+  const [splitChecked, setSplitChecked] = useState(false);
+  const [second, setSecond] = useState({ first_name: "", last_name: "", email: "" });
   // Drei getrennte Zustimmungen. Gespeichert wird wie bisher ein gemeinsamer Zeitpunkt (rules_accepted_at).
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [principlesAccepted, setPrinciplesAccepted] = useState(false);
@@ -168,6 +175,7 @@ export function BookingWizard({
     birth_date: contact.birth_date || "",
     is_child: contactAge !== null && contactAge < CHILD_AGE_LIMIT,
     dietary_notes: contact.dietary_notes || "",
+    payer: 1,
     sort_order: 0,
   };
   const effectiveGuests: GuestData[] =
@@ -199,6 +207,22 @@ export function BookingWizard({
       })
     : null;
 
+  const isSplit = splitPaymentEnabled && splitChecked && !isSoldOut;
+  /** Anteile beider Familien, null solange noch nicht alle Gäste zugeordnet sind */
+  const shares =
+    isSplit && price
+      ? splitBookingPrice({ price, guests: effectiveGuests, startDate: eventStartDate, rates, taxPending })
+      : null;
+  // Zwei Familien mit gleichem Nachnamen werden am Vornamen unterschieden
+  const sameLastName =
+    contact.last_name.trim().toLowerCase() === second.last_name.trim().toLowerCase();
+  const familyLabel = (payer: 1 | 2) => {
+    const person = payer === 1 ? contact : second;
+    const last = person.last_name.trim();
+    if (!last) return `Familie ${payer}`;
+    const first = person.first_name.trim();
+    return sameLastName && first ? `Familie ${payer}: ${first} ${last}` : `Familie ${payer}: ${last}`;
+  };
 
   function scrollToTop() {
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -275,6 +299,10 @@ export function BookingWizard({
     setGuests((prev) => prev.map((g, i) => (i === index ? { ...g, [field]: value } : g)));
   }
 
+  function updateGuestPayer(index: number, payer: 1 | 2) {
+    setGuests((prev) => prev.map((g, i) => (i === index ? { ...g, payer } : g)));
+  }
+
   function updateGuestBirthDate(index: number, value: string) {
     const age = getAgeAtDate(value, eventStartDate);
     setGuests((prev) =>
@@ -310,14 +338,16 @@ export function BookingWizard({
   const familyName = contact.last_name.trim();
   const firstOtherGuest = contactIsGuest ? 1 : 0;
   const guestsWithoutLastName = guests.filter(
-    (g, i) => i >= firstOtherGuest && !g.last_name.trim()
+    (g, i) => i >= firstOtherGuest && !g.last_name.trim() && !(isSplit && g.payer === 2)
   ).length;
 
   function applyFamilyName() {
     if (!familyName) return;
     setGuests((prev) =>
       prev.map((g, i) =>
-        i >= firstOtherGuest && !g.last_name.trim() ? { ...g, last_name: familyName } : g
+        i >= firstOtherGuest && !g.last_name.trim() && !(isSplit && g.payer === 2)
+          ? { ...g, last_name: familyName }
+          : g
       )
     );
   }
@@ -349,6 +379,7 @@ export function BookingWizard({
     const parts = [
       index === 0 && contactIsGuest ? "Kontaktperson" : null,
       age !== null ? `${age} Jahre` : null,
+      isSplit && g.payer ? `Familie ${g.payer}` : null,
     ].filter(Boolean);
     return { name: name || `Gast ${index + 1}`, meta: parts.join(" · ") };
   }
@@ -372,7 +403,7 @@ export function BookingWizard({
         seenRadios.add(el.name);
       }
       const guestIndex = el.closest<HTMLElement>("[data-guest-index]")?.dataset.guestIndex;
-      let section = "Kontaktperson";
+      let section = el.closest("[data-second-payer]") ? "Zweite Familie" : "Kontaktperson";
       if (guestIndex !== undefined) {
         const i = Number(guestIndex);
         toOpen.add(i);
@@ -391,6 +422,30 @@ export function BookingWizard({
         text: "E-Mail: bitte eine gültige Adresse eingeben",
         el: emailEl,
       });
+    }
+
+    const secondEmailEl = form.querySelector<HTMLInputElement>("#second_email");
+    if (
+      secondEmailEl &&
+      secondEmailEl.validity.valid &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(second.email.trim())
+    ) {
+      found.push({
+        section: "Zweite Familie",
+        text: "E-Mail: bitte eine gültige Adresse eingeben",
+        el: secondEmailEl,
+      });
+    }
+    // Alle zugeordnet, aber eine Familie ist leer geblieben
+    if (isSplit && effectiveGuests.every((g) => g.payer)) {
+      for (const payer of [1, 2] as const) {
+        if (effectiveGuests.some((g) => g.payer === payer)) continue;
+        found.push({
+          section: "Zweite Familie",
+          text: `Zu „${familyLabel(payer)}“ gehört noch kein Gast`,
+          el: form.querySelector<HTMLElement>(`input[name^="guest_payer_"][value="${payer}"]:not(:disabled)`),
+        });
+      }
     }
 
     if (contact.birth_date) {
@@ -463,6 +518,7 @@ export function BookingWizard({
     const guestPayload = effectiveGuests.map((g, i) => ({
       ...g,
       help_areas: canHelp(g) ? (g.help_areas ?? []) : [],
+      payer: isSplit ? g.payer : undefined,
       sort_order: i,
     }));
     startTransition(async () => {
@@ -490,6 +546,13 @@ export function BookingWizard({
             contact_birth_date: contact.birth_date || undefined,
             contact_dietary_notes: contact.dietary_notes || undefined,
             guests: guestPayload,
+            second_payer: isSplit
+              ? {
+                  first_name: second.first_name.trim(),
+                  last_name: second.last_name.trim(),
+                  email: second.email.trim(),
+                }
+              : undefined,
             extra_beds: extraBeds,
             rules_accepted: true as const,
           });
@@ -577,6 +640,7 @@ export function BookingWizard({
             selectedId={selectedTypeId}
             onSelect={selectHouseType}
             title="Welche Unterkunft passt zu euch?"
+            splitPayment={splitPaymentEnabled}
           />
           <section id="lageplan" className="mt-[34px] scroll-mt-6 border-t border-border pt-[30px]">
             <p className="kicker mb-[9px]">Lageplan</p>
@@ -698,6 +762,26 @@ export function BookingWizard({
                     <span>{taxPending ? "Zwischensumme" : "Gesamtbetrag"}</span>
                     <strong className="text-[30px] font-medium tracking-[-0.7px]">{formatCurrency(price.total)}</strong>
                   </div>
+                  {isSplit && (
+                    <div className="mt-3 rounded-lg bg-sage p-[13px] text-[15px]" data-split-summary="">
+                      <p className="mb-2 font-semibold">Ihr zahlt getrennt</p>
+                      {shares ? (
+                        <div className="grid gap-[7px]">
+                          <Row label={familyLabel(1)} value={formatCurrency(shares.first)} />
+                          <Row label={familyLabel(2)} value={formatCurrency(shares.second)} />
+                        </div>
+                      ) : (
+                        <p className="text-muted-foreground">
+                          Die Anteile seht ihr hier, sobald alle Gäste einer Familie zugeordnet sind.
+                        </p>
+                      )}
+                      <p className="mt-2 text-[14px] leading-[1.5] text-muted-foreground">
+                        {taxPending && shares && "Noch ohne die fehlende Kurtaxe. "}
+                        Der Hauspreis wird nach Personen geteilt, die Kurtaxe zahlt jede Familie für ihre
+                        eigenen Gäste.
+                      </p>
+                    </div>
+                  )}
                   {taxPending ? (
                     <p className="pt-3 text-[14px] leading-[1.7] text-muted-foreground">
                       Dazu kommt die Kurtaxe. Sie richtet sich nach dem Alter und wird hier ergänzt, sobald
@@ -707,7 +791,7 @@ export function BookingWizard({
                     </p>
                   ) : (
                     <p className="pt-3 text-[14px] leading-[1.7] text-muted-foreground">
-                      Inklusive Kurtaxe. Der Gesamtbetrag wird vorab überwiesen, die Kurtaxe führt das
+                      Inklusive Kurtaxe. {isSplit ? "Beide Anteile werden" : "Der Gesamtbetrag wird"} vorab überwiesen, die Kurtaxe führt das
                       Freizeitteam gesammelt an das Feriendorf ab.
                     </p>
                   )}
@@ -831,7 +915,79 @@ export function BookingWizard({
                     : `Alle Personen, die im ${selectedType.name} übernachten: mindestens ${range.min}, höchstens ${range.max}. Das Geburtsdatum brauchen wir für die Kurtaxe.`}
                 </p>
                 {!isSoldOut && (
-                  <ShareHint className="mt-3">Tragt dazu einfach alle Personen hier ein.</ShareHint>
+                  <ShareHint className="mt-3" splitPayment={splitPaymentEnabled}>
+                    Tragt dazu einfach alle Personen hier ein.
+                  </ShareHint>
+                )}
+                {!isSoldOut && splitPaymentEnabled && (
+                  <div
+                    className={cn(
+                      "mt-3 rounded-xl border-2 p-[14px] wide:px-[18px]",
+                      splitChecked ? "border-primary bg-[#e2f0f3]" : "border-border bg-card"
+                    )}
+                    data-second-payer=""
+                  >
+                    <label className="flex cursor-pointer items-start gap-[11px] text-[16px] font-semibold leading-[1.45]">
+                      <input
+                        id="split_payment"
+                        type="checkbox"
+                        className="mt-[3px] h-[18px] w-[18px] shrink-0 accent-primary"
+                        checked={splitChecked}
+                        onChange={(e) => setSplitChecked(e.target.checked)}
+                      />
+                      Wir teilen uns die Unterkunft und zahlen getrennt
+                    </label>
+                    {splitChecked && (
+                      <>
+                        <ul className="mt-3 list-disc space-y-1 pl-5 text-[15px] leading-[1.55]">
+                          <li>Familie 1 ist die Familie der Kontaktperson. Tragt hier die zweite Familie ein.</li>
+                          <li>Wählt danach bei jedem Gast, zu welcher Familie er gehört.</li>
+                          <li>Jede Familie bekommt eine eigene E-Mail mit ihrem Betrag.</li>
+                          <li>
+                            <strong className="font-semibold">
+                              Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben.
+                            </strong>{" "}
+                            Bis dahin halten wir es {reservationValidityDays} Tage für euch zurück.
+                          </li>
+                        </ul>
+                        <div className="mt-4 grid gap-4 wide:grid-cols-2">
+                          <Field id="second_first_name" label="Vorname *">
+                            <input
+                              id="second_first_name"
+                              className="field-input"
+                              autoComplete="off"
+                              value={second.first_name}
+                              onChange={(e) => setSecond((s) => ({ ...s, first_name: e.target.value }))}
+                              maxLength={100}
+                              required
+                            />
+                          </Field>
+                          <Field id="second_last_name" label="Nachname *">
+                            <input
+                              id="second_last_name"
+                              className="field-input"
+                              autoComplete="off"
+                              value={second.last_name}
+                              onChange={(e) => setSecond((s) => ({ ...s, last_name: e.target.value }))}
+                              maxLength={100}
+                              required
+                            />
+                          </Field>
+                          <Field id="second_email" label="E-Mail *" className="wide:col-span-2">
+                            <input
+                              id="second_email"
+                              className="field-input"
+                              type="email"
+                              autoComplete="off"
+                              value={second.email}
+                              onChange={(e) => setSecond((s) => ({ ...s, email: e.target.value }))}
+                              required
+                            />
+                          </Field>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
                 <div className="mt-3 rounded-lg bg-sage p-[13px] text-[15px] leading-[1.55]">
                   <strong className="font-semibold">Mithelfen:</strong> Die Freizeit lebt davon, dass alle
@@ -901,6 +1057,28 @@ export function BookingWizard({
                           </span>
                         </summary>
                         <div className="mt-3 grid gap-4 wide:grid-cols-2">
+                          {isSplit && (
+                            <fieldset className="rounded-lg bg-[#e2f0f3] p-[13px] wide:col-span-2">
+                              <legend className="sr-only">Familie *</legend>
+                              <p className="field-label mb-1.5" aria-hidden="true">
+                                Wer zahlt für diesen Gast? *
+                              </p>
+                              <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1">
+                                {([1, 2] as const).map((payer) => (
+                                  <RadioOption
+                                    key={payer}
+                                    name={`guest_payer_${index}`}
+                                    value={String(payer)}
+                                    label={familyLabel(payer)}
+                                    checked={guest.payer === payer}
+                                    onChange={() => updateGuestPayer(index, payer)}
+                                    required
+                                    disabled={index === 0 && contactIsGuest}
+                                  />
+                                ))}
+                              </div>
+                            </fieldset>
+                          )}
                           <Field id={`guest_${index}_first_name`} label="Vorname *">
                             <input
                               id={`guest_${index}_first_name`}
@@ -1143,15 +1321,37 @@ export function BookingWizard({
                     Kontakt: {contact.first_name} {contact.last_name}, {contact.email}
                     {contact.phone && <>, {contact.phone}</>}
                   </li>
-                  {!isSoldOut && <li>Hauspreis und Kurtaxe werden zusammen überwiesen.</li>}
+                  {!isSoldOut && !isSplit && <li>Hauspreis und Kurtaxe werden zusammen überwiesen.</li>}
+                  {isSplit &&
+                    shares &&
+                    ([1, 2] as const).map((payer) => (
+                      <li key={payer}>
+                        {familyLabel(payer)} zahlt{" "}
+                        <strong className="font-semibold text-foreground">
+                          {formatCurrency(payer === 1 ? shares.first : shares.second)}
+                        </strong>{" "}
+                        für{" "}
+                        {effectiveGuests
+                          .filter((g) => g.payer === payer)
+                          .map((g) => g.first_name)
+                          .join(", ")}
+                        {payer === 2 && <> (E-Mail an {second.email})</>}
+                      </li>
+                    ))}
                 </ul>
 
                 {!isSoldOut && (
                   <div className="my-[18px] rounded-lg bg-sage p-[14px] text-[14px] leading-relaxed">
                     Die Kurtaxe ist im Gesamtbetrag enthalten. Das Freizeitteam übernimmt die Abführung vor
                     Ort. Nach dem Absenden seht ihr Bankverbindung, Verwendungszweck und Zahlungsfrist. Die
-                    Reservierung bleibt {reservationValidityDays} Tage gültig und wird mit dem Zahlungseingang
-                    verbindlich.
+                    Reservierung bleibt {reservationValidityDays} Tage gültig und wird{" "}
+                    {isSplit ? (
+                      <strong className="font-semibold">
+                        erst verbindlich, wenn beide Familien bezahlt haben.
+                      </strong>
+                    ) : (
+                      "mit dem Zahlungseingang verbindlich."
+                    )}
                   </div>
                 )}
 
@@ -1263,6 +1463,7 @@ function Field({
 
 function RadioOption({
   name,
+  value,
   label,
   checked,
   onChange,
@@ -1270,6 +1471,7 @@ function RadioOption({
   disabled,
 }: {
   name: string;
+  value?: string;
   label: string;
   checked: boolean;
   onChange: () => void;
@@ -1281,6 +1483,7 @@ function RadioOption({
       <input
         type="radio"
         name={name}
+        value={value}
         checked={checked}
         onChange={onChange}
         required={required}

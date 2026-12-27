@@ -109,7 +109,7 @@ function greeting(firstName: string, gender: string | undefined | null) {
   const name = esc(firstName);
   if (gender === "weiblich") return `Liebe ${name}`;
   if (gender === "maennlich") return `Lieber ${name}`;
-  return `Liebe/r ${name}`;
+  return `Hallo ${name}`;
 }
 
 function formatGender(gender: string | undefined | null) {
@@ -187,6 +187,44 @@ function renderGuestList(guests: GuestEmailData[]) {
     `)}`;
 }
 
+/** Anteil einer Familie bei getrennter Zahlung */
+export interface ShareEmailData {
+  name: string;
+  amount: number;
+  paymentReference: string;
+}
+
+/** Hinweis bei getrennter Zahlung: beide Anteile und wann fest gebucht ist */
+function splitNote(own: ShareEmailData, other: ShareEmailData) {
+  return card(`
+        ${heading("Ihr zahlt getrennt")}
+        <table ${TABLE}>
+          ${row(`Euer Anteil (${esc(own.name)})`, formatEuro(own.amount))}
+          ${row(`Anteil ${esc(other.name)}`, formatEuro(other.amount))}
+        </table>
+        <p style="margin: 12px 0 0;">Wir halten das Haus für euch zurück. <strong>Fest gebucht ist es erst, wenn beide Familien bezahlt haben.</strong></p>
+      `);
+}
+
+function transferData(data: {
+  bankAccountHolder: string;
+  bankIban: string;
+  bankBic: string | null;
+  paymentReference: string;
+  amount: number;
+}) {
+  return highlight(`
+        ${heading("Überweisungsdaten")}
+        <table ${TABLE}>
+          ${row("Empfänger", esc(data.bankAccountHolder))}
+          ${row("IBAN", esc(formatIban(data.bankIban)))}
+          ${data.bankBic ? row("BIC", esc(data.bankBic)) : ""}
+          ${longRow("Verwendungszweck", esc(data.paymentReference))}
+          ${row("Betrag", formatEuro(data.amount))}
+        </table>
+      `);
+}
+
 // 1. Reservierungsbestätigung (nach Buchung)
 export function reservationConfirmationEmail(data: {
   firstName: string;
@@ -205,7 +243,10 @@ export function reservationConfirmationEmail(data: {
   bankBic: string | null;
   confirmationUrl: string;
   guests: GuestEmailData[];
+  /** nur bei getrennter Zahlung: eigener Anteil und Anteil der zweiten Familie */
+  split?: { own: ShareEmailData; other: ShareEmailData } | null;
 }) {
+  const split = data.split;
   const expiryDate = new Date(data.expiresAt).toLocaleDateString("de-DE", {
     day: "2-digit",
     month: "2-digit",
@@ -216,7 +257,7 @@ export function reservationConfirmationEmail(data: {
     subject: `Reservierung bestätigt - ${data.houseTypeName}`,
     html: emailLayout("FECG Gemeindefreizeit 2027", `
       ${hello(greeting(data.firstName, data.contactGender))}
-      <p>Eure Reservierung wurde erfolgreich erstellt! Bitte überweist den Gesamtbetrag (Hauspreis und Kurtaxe) bis zum <strong>${expiryDate}</strong>.</p>
+      <p>Eure Reservierung wurde erfolgreich erstellt! ${split ? `Bitte überweist euren Anteil` : `Bitte überweist den Gesamtbetrag (Hauspreis und Kurtaxe)`} bis zum <strong>${expiryDate}</strong>.${split ? ` Die zweite Familie hat eine eigene E-Mail mit ihrem Anteil bekommen.` : ""}</p>
 
       ${card(`
         ${heading("Eure Reservierung")}
@@ -227,6 +268,8 @@ export function reservationConfirmationEmail(data: {
         </table>
         <p style="margin: 12px 0 0; font-size: 14px; color: #666666;">Wir bemühen uns, euch genau dieses Haus zu geben. Ein Anspruch auf eine bestimmte Hausnummer besteht jedoch nicht, in Ausnahmefällen kann sich die Nummer noch ändern.</p>
       `)}
+
+      ${split ? splitNote(split.own, split.other) : ""}
 
       ${card(`
         ${heading("Kontaktperson")}
@@ -240,16 +283,11 @@ export function reservationConfirmationEmail(data: {
 
       ${renderGuestList(data.guests)}
 
-      ${highlight(`
-        ${heading("Überweisungsdaten")}
-        <table ${TABLE}>
-          ${row("Empfänger", esc(data.bankAccountHolder))}
-          ${row("IBAN", esc(formatIban(data.bankIban)))}
-          ${data.bankBic ? row("BIC", esc(data.bankBic)) : ""}
-          ${longRow("Verwendungszweck", esc(data.paymentReference))}
-          ${row("Betrag", `${formatEuro(data.totalPrice)}`)}
-        </table>
-      `)}
+      ${transferData({
+        ...data,
+        paymentReference: split?.own.paymentReference ?? data.paymentReference,
+        amount: split?.own.amount ?? data.totalPrice,
+      })}
 
       <p style="font-size: 14px; color: #666666;">
         Bitte gebt unbedingt den <strong>Verwendungszweck</strong> an, damit wir eure Zahlung zuordnen können.
@@ -259,6 +297,57 @@ export function reservationConfirmationEmail(data: {
         button("Bestätigungsseite öffnen", data.confirmationUrl, true),
         button("Reservierung stornieren", `${data.confirmationUrl}#stornieren`, false)
       )}
+    `),
+  };
+}
+
+// 1a. Getrennt zahlen: Mail an die zweite Familie mit eigenem Betrag und eigenem Verwendungszweck
+export function secondPayerReservationEmail(data: {
+  firstName: string;
+  contactName: string;
+  houseTypeName: string;
+  houseLabel: string;
+  dates: string;
+  own: ShareEmailData;
+  other: ShareEmailData;
+  expiresAt: string;
+  bankAccountHolder: string;
+  bankIban: string;
+  bankBic: string | null;
+  /** nur die Gäste der zweiten Familie */
+  guests: GuestEmailData[];
+}) {
+  const expiryDate = new Date(data.expiresAt).toLocaleDateString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+  return {
+    subject: `Euer Anteil für die Gemeindefreizeit - ${data.houseTypeName}`,
+    html: emailLayout("FECG Gemeindefreizeit 2027", `
+      ${hello(greeting(data.firstName, null))}
+      <p><strong>${esc(data.contactName)}</strong> hat euch zur Gemeindefreizeit der FECG Trossingen angemeldet. Ihr teilt euch eine Unterkunft und zahlt getrennt. Bitte überweist euren Anteil bis zum <strong>${expiryDate}</strong>.</p>
+
+      ${card(`
+        ${heading("Eure Unterkunft")}
+        <table ${TABLE}>
+          ${row("Unterkunft", `${esc(data.houseTypeName)} - ${esc(data.houseLabel)}`)}
+          ${row("Zeitraum", esc(data.dates))}
+        </table>
+      `)}
+
+      ${splitNote(data.own, data.other)}
+
+      ${transferData({ ...data, paymentReference: data.own.paymentReference, amount: data.own.amount })}
+
+      <p style="font-size: 14px; color: #666666;">
+        Bitte gebt unbedingt euren eigenen <strong>Verwendungszweck</strong> an, damit wir die Zahlung eurer Familie zuordnen können. Der Anteil besteht aus dem Hauspreis nach Personen und der Kurtaxe für eure Gäste.
+      </p>
+
+      ${renderGuestList(data.guests)}
+
+      <p>Änderungen und eine Stornierung laufen über ${esc(data.contactName)}. Wisst ihr nichts von dieser Anmeldung? Dann antwortet bitte kurz auf diese E-Mail oder schreibt dem Freizeitteam.</p>
     `),
   };
 }
@@ -275,6 +364,7 @@ export function adminNewReservationEmail(data: {
   breakdown?: PriceBreakdown | null;
   paymentReference: string;
   guests: GuestEmailData[];
+  shares?: (ShareEmailData & { email: string })[];
 }) {
   return {
     subject: `Neue Reservierung: ${data.firstName} ${data.lastName} - ${data.houseTypeName}`,
@@ -294,6 +384,23 @@ export function adminNewReservationEmail(data: {
         </table>
       `)}
 
+      ${
+        data.shares && data.shares.length > 0
+          ? card(`
+        ${heading("Zwei Familien zahlen getrennt")}
+        ${data.shares
+          .map(
+            (s) => `<table ${TABLE}>
+          ${row(esc(s.name), formatEuro(s.amount))}
+          ${row("E-Mail", esc(s.email))}
+          ${longRow("Verwendungszweck", esc(s.paymentReference))}
+        </table>`
+          )
+          .join(GAP)}
+      `)
+          : ""
+      }
+
       ${renderGuestList(data.guests)}
     `),
   };
@@ -305,23 +412,76 @@ export function bookingConfirmedEmail(data: {
   contactGender: string | null;
   houseTypeName: string;
   houseLabel: string;
+  /** bei getrennter Zahlung der eigene Anteil */
   totalPrice: number;
+  split?: boolean;
 }) {
   return {
     subject: `Zahlung bestätigt - eure Buchung ist sicher!`,
     html: emailLayout("FECG Gemeindefreizeit 2027", `
       ${hello(greeting(data.firstName, data.contactGender))}
-      <p>Eure Zahlung ist eingegangen. Eure Buchung ist damit bestätigt!</p>
+      <p>${data.split ? "Beide Familien haben bezahlt." : "Eure Zahlung ist eingegangen."} Eure Buchung ist damit bestätigt!</p>
 
       ${card(`
         <table ${TABLE}>
           ${row("Unterkunft", `${esc(data.houseTypeName)} - ${esc(data.houseLabel)}`)}
-          ${row("Betrag", formatEuro(data.totalPrice))}
+          ${row(data.split ? "Euer Anteil" : "Betrag", formatEuro(data.totalPrice))}
           ${row("Status", '<span style="color: #16a34a; font-weight: bold;">Bestätigt</span>')}
         </table>
       `)}
 
       <p>Wir freuen uns auf eine wunderbare und gesegnete Zeit!</p>
+    `),
+  };
+}
+
+// 2a. Getrennt zahlen: ein Anteil ist da, der andere fehlt noch
+export function shareReceivedEmail(data: {
+  firstName: string;
+  contactGender: string | null;
+  houseTypeName: string;
+  amount: number;
+  otherName: string;
+  expiresAt: string;
+}) {
+  const expiryDate = new Date(data.expiresAt).toLocaleDateString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  return {
+    subject: `Euer Anteil ist eingegangen - ${data.houseTypeName}`,
+    html: emailLayout("FECG Gemeindefreizeit 2027", `
+      ${hello(greeting(data.firstName, data.contactGender))}
+      <p>Euer Anteil von <strong>${formatEuro(data.amount)}</strong> ist eingegangen. Vielen Dank!</p>
+      ${highlight(`
+        <p style="margin: 0;">Der Anteil von <strong>${esc(data.otherName)}</strong> fehlt noch. Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben. Bis zum <strong>${expiryDate}</strong> halten wir es für euch zurück.</p>
+      `)}
+      <p>Sobald beide Zahlungen da sind, bekommt ihr eine E-Mail mit der festen Buchung.</p>
+    `),
+  };
+}
+
+// 2b. Getrennt zahlen: Hinweis an die Kontaktperson, dass die zweite Familie noch nicht bezahlt hat
+export function otherShareOpenEmail(data: {
+  firstName: string;
+  contactGender: string | null;
+  houseTypeName: string;
+  otherName: string;
+  otherAmount: number;
+  expiresAt: string;
+}) {
+  const expiryDate = new Date(data.expiresAt).toLocaleDateString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  return {
+    subject: `Ein Anteil fehlt noch: Zahlung bis ${expiryDate} fällig`,
+    html: emailLayout("FECG Gemeindefreizeit 2027", `
+      ${hello(greeting(data.firstName, data.contactGender))}
+      <p>Euer Anteil für <strong>${esc(data.houseTypeName)}</strong> ist da. Der Anteil von <strong>${esc(data.otherName)}</strong> (${formatEuro(data.otherAmount)}) fehlt noch und ist bis zum <strong>${expiryDate}</strong> fällig.</p>
+      <p>Wir haben die andere Familie ebenfalls erinnert. Bitte sprecht euch kurz ab: Fest gebucht ist das Haus erst, wenn beide bezahlt haben.</p>
     `),
   };
 }
@@ -337,6 +497,7 @@ export function paymentReminderEmail(data: {
   bankAccountHolder: string;
   bankIban: string;
   bankBic: string | null;
+  split?: boolean;
 }) {
   const expiryDate = new Date(data.expiresAt).toLocaleDateString("de-DE", {
     day: "2-digit",
@@ -348,7 +509,7 @@ export function paymentReminderEmail(data: {
     subject: `Erinnerung: Zahlung bis ${expiryDate} fällig`,
     html: emailLayout("FECG Gemeindefreizeit 2027", `
       ${hello(greeting(data.firstName, data.contactGender))}
-      <p>Eure Reservierung für <strong>${esc(data.houseTypeName)}</strong> läuft am <strong>${expiryDate}</strong> ab. Bitte überweist den Betrag rechtzeitig, damit eure Buchung nicht verfällt.</p>
+      <p>Eure Reservierung für <strong>${esc(data.houseTypeName)}</strong> läuft am <strong>${expiryDate}</strong> ab. Bitte überweist ${data.split ? "euren Anteil" : "den Betrag"} rechtzeitig, damit eure Buchung nicht verfällt.${data.split ? " Ihr zahlt getrennt: Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben." : ""}</p>
 
       ${highlight(`
         ${heading("Überweisungsdaten")}
@@ -437,6 +598,8 @@ export function cancellationEmail(data: {
   contactGender: string | null;
   houseTypeName: string;
   reason: string;
+  /** Anteil ist bei getrennter Zahlung schon eingegangen */
+  sharePaid?: boolean;
 }) {
   return {
     subject: `Reservierung storniert - ${data.houseTypeName}`,
@@ -449,6 +612,7 @@ export function cancellationEmail(data: {
         <p style="margin: 8px 0 0 0;">${esc(data.reason)}</p>
       `)}
 
+      ${data.sharePaid ? "<p>Euer Anteil ist bei uns schon eingegangen. Meldet euch bitte beim Organisationsteam, damit wir die Rückzahlung klären können.</p>" : ""}
       <p>Falls ihr Fragen habt, wendet euch bitte an das Organisationsteam.</p>
       <p>Falls noch Unterkünfte verfügbar sind, könnt ihr euch gerne erneut anmelden.</p>
     `),

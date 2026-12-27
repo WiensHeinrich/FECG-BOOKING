@@ -36,7 +36,7 @@ export default async function HomePage() {
   return (
     <div>
       <Hero event={event} nights={nights} />
-      <StaysPreview houseTypes={houseTypes} availability={availability} nights={nights} />
+      <StaysPreview houseTypes={houseTypes} availability={availability} nights={nights} splitPayment={event.split_payment_enabled === true} />
       <Experiences />
       <Verse />
       <Prepared arrival={ARRIVAL_TIME} departure={DEPARTURE_TIME} />
