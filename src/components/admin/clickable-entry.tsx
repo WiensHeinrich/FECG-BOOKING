@@ -2,14 +2,14 @@
 
 import type { MouseEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 /**
- * Tabellenzeile, die als Ganzes zur Detailseite führt. Klicks auf Knöpfe, Links und
+ * Tabelleneintrag aus einer oder mehreren Zeilen, der als ein Feld zur Detailseite führt:
+ * Er färbt sich als Ganzes, egal über welcher Zeile die Maus steht. Klicks auf Knöpfe, Links und
  * auf Bereiche mit data-no-row-click (zum Beispiel Löschen) lösen nichts aus.
  */
-export function ClickableRow({
+export function ClickableEntry({
   href,
   className,
   children,
@@ -20,8 +20,10 @@ export function ClickableRow({
 }) {
   const router = useRouter();
 
-  function open(e: MouseEvent<HTMLTableRowElement>) {
+  function open(e: MouseEvent<HTMLTableSectionElement>) {
     const target = e.target as Element;
+    // Klicks in Fenstern, die aus der Zeile geöffnet wurden (Löschen bestätigen)
+    if (!e.currentTarget.contains(target)) return;
     if (target.closest("a, button, input, select, textarea, [data-no-row-click]")) return;
     // Text markieren soll die Zeile nicht öffnen
     if (window.getSelection()?.toString()) return;
@@ -33,8 +35,14 @@ export function ClickableRow({
   }
 
   return (
-    <TableRow onClick={open} className={cn("cursor-pointer", className)}>
+    <tbody
+      onClick={open}
+      className={cn(
+        "cursor-pointer border-b transition-colors last:border-b-0 hover:bg-sage",
+        className
+      )}
+    >
       {children}
-    </TableRow>
+    </tbody>
   );
 }

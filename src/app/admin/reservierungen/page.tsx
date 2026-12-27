@@ -8,11 +8,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency, formatDate, houseLabel } from "@/lib/utils/format";
-import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { Printer } from "lucide-react";
 import { DeleteReservationButton } from "@/components/admin/delete-reservation-button";
-import { ClickableRow } from "@/components/admin/clickable-row";
+import { ClickableEntry } from "@/components/admin/clickable-entry";
 import { PeopleSummary } from "@/components/admin/people-summary";
 
 type Entry = Awaited<ReturnType<typeof getReservations>>[number];
@@ -87,14 +86,12 @@ export default async function ReservierungenPage() {
                     </TableRow>
                   </TableHeader>
                   {entries.map((r) => (
-                    <tbody key={r.id} className="group border-b last:border-b-0">
-                      <ClickableRow
-                        href={`/admin/reservierungen/${r.id}`}
-                        className={cn(
-                          "border-b-0 hover:bg-transparent group-hover:bg-muted/50",
-                          !isActive(r) && "text-muted-foreground"
-                        )}
-                      >
+                    <ClickableEntry
+                      key={r.id}
+                      href={`/admin/reservierungen/${r.id}`}
+                      className={isActive(r) ? undefined : "text-muted-foreground"}
+                    >
+                      <TableRow className="border-b-0 hover:bg-transparent">
                         <TableCell>
                           <Link
                             href={`/admin/reservierungen/${r.id}`}
@@ -134,14 +131,8 @@ export default async function ReservierungenPage() {
                             name={`${r.contact_first_name} ${r.contact_last_name}`}
                           />
                         </TableCell>
-                      </ClickableRow>
-                      <ClickableRow
-                        href={`/admin/reservierungen/${r.id}`}
-                        className={cn(
-                          "border-b-0 hover:bg-transparent group-hover:bg-muted/50",
-                          !isActive(r) && "text-muted-foreground"
-                        )}
-                      >
+                      </TableRow>
+                      <TableRow className="border-b-0 hover:bg-transparent">
                         <TableCell colSpan={8} className="pb-3 pt-0 whitespace-normal">
                           <PeopleSummary
                             people={[...r.guests].sort((a, b) => a.sort_order - b.sort_order)}
@@ -150,8 +141,8 @@ export default async function ReservierungenPage() {
                             eventStartDate={event.start_date}
                           />
                         </TableCell>
-                      </ClickableRow>
-                    </tbody>
+                      </TableRow>
+                    </ClickableEntry>
                   ))}
                 </Table>
               </div>

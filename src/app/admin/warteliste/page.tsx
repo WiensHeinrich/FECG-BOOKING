@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/utils/format";
 import { readyForPromotion, type StoredGuest } from "@/lib/waitlist";
+import { ClickableEntry } from "@/components/admin/clickable-entry";
 import { PeopleSummary } from "@/components/admin/people-summary";
 import { WaitlistRemoveButton } from "@/components/admin/waitlist-remove-button";
 import { ConvertWaitlistButton } from "@/components/admin/convert-waitlist-button";
@@ -115,13 +116,9 @@ function EntryRow({
         : w.reservation_status === "storniert" || w.reservation_status === "abgelaufen"
           ? w.reservation_status
           : null;
-  const rowClass = cn(
-    "border-b-0 hover:bg-transparent group-hover:bg-muted/50",
-    !waiting && "text-muted-foreground"
-  );
-  return (
-    <tbody className="group border-b last:border-b-0">
-      <TableRow className={rowClass}>
+  const rows = (
+    <>
+      <TableRow className="border-b-0 hover:bg-transparent">
         <TableCell className="font-medium">{place ?? "–"}</TableCell>
         <TableCell>
           <p className="font-medium">{name}</p>
@@ -151,7 +148,7 @@ function EntryRow({
           </div>
         </TableCell>
       </TableRow>
-      <TableRow className={rowClass}>
+      <TableRow className="border-b-0 hover:bg-transparent">
         <TableCell />
         <TableCell colSpan={5} className="pb-3 pt-0 whitespace-normal">
           <PeopleSummary
@@ -162,7 +159,16 @@ function EntryRow({
           />
         </TableCell>
       </TableRow>
-    </tbody>
+    </>
+  );
+  const color = waiting ? undefined : "text-muted-foreground";
+  // Nur Nachgerückte haben eine Reservierung, die sich öffnen lässt
+  return w.converted_reservation_id ? (
+    <ClickableEntry href={`/admin/reservierungen/${w.converted_reservation_id}`} className={color}>
+      {rows}
+    </ClickableEntry>
+  ) : (
+    <tbody className={cn("border-b last:border-b-0", color)}>{rows}</tbody>
   );
 }
 
