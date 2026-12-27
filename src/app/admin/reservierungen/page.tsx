@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency, formatDate, houseLabel } from "@/lib/utils/format";
+import { formatCurrency, formatDate, formatDateTime, houseLabel } from "@/lib/utils/format";
 import Link from "next/link";
 import { Printer } from "lucide-react";
 import { DeleteReservationButton } from "@/components/admin/delete-reservation-button";
@@ -34,12 +34,8 @@ export default async function ReservierungenPage() {
   }
   const sorted = [...groups.values()].sort((a, b) => a.type.sort_order - b.type.sort_order);
   for (const group of sorted) {
-    // Nach Hausnummer, beim selben Haus nach Zeitpunkt: erst die Stornierung, dann die neue Buchung
-    group.entries.sort(
-      (a, b) =>
-        a.house.house_number - b.house.house_number ||
-        Date.parse(a.created_at) - Date.parse(b.created_at)
-    );
+    // Nach Zeitpunkt, die älteste Reservierung zuerst
+    group.entries.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   }
 
   return (
@@ -76,7 +72,8 @@ export default async function ReservierungenPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
-                      <TableHead className="w-32">Haus</TableHead>
+                      <TableHead className="w-36">Eingegangen</TableHead>
+                      <TableHead className="w-28">Haus</TableHead>
                       <TableHead className="w-16">Gäste</TableHead>
                       <TableHead className="w-24">Betrag</TableHead>
                       <TableHead className="w-28">Status</TableHead>
@@ -102,6 +99,9 @@ export default async function ReservierungenPage() {
                           <p className="text-xs text-muted-foreground">
                             {r.contact_email}
                           </p>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {formatDateTime(r.created_at)}
                         </TableCell>
                         <TableCell className="text-sm">{houseLabel(r.house)}</TableCell>
                         <TableCell>{r.guests.length}</TableCell>
@@ -133,10 +133,14 @@ export default async function ReservierungenPage() {
                         </TableCell>
                       </TableRow>
                       <TableRow className="border-b-0 hover:bg-transparent">
-                        <TableCell colSpan={8} className="pb-3 pt-0 whitespace-normal">
+                        <TableCell colSpan={9} className="pb-3 pt-0 whitespace-normal">
                           <PeopleSummary
                             people={[...r.guests].sort((a, b) => a.sort_order - b.sort_order)}
-                            contact={{ last_name: r.contact_last_name }}
+                            contact={{
+                              first_name: r.contact_first_name,
+                              last_name: r.contact_last_name,
+                              email: r.contact_email,
+                            }}
                             second={r.shares.find((s) => s.payer === 2) ?? null}
                             eventStartDate={event.start_date}
                           />

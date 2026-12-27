@@ -37,6 +37,7 @@ import { PrivacyContent } from "./privacy-content";
 import { ConsentField } from "./consent-field";
 import { ProblemDialog, type FormProblem } from "./problem-dialog";
 import { cn } from "@/lib/utils";
+import { MIN_BIRTH_DATE } from "@/lib/config/birth-date";
 
 interface BookingWizardProps {
   eventId: string;
@@ -909,6 +910,7 @@ export function BookingWizard({
                         className="field-input"
                         type="date"
                         autoComplete="bday"
+                        min={MIN_BIRTH_DATE}
                         max={eventStartDate}
                         value={contact.birth_date}
                         onChange={(e) => setContact((c) => ({ ...c, birth_date: e.target.value }))}
@@ -1188,6 +1190,7 @@ export function BookingWizard({
                                 id={`guest_${index}_birth_date`}
                                 className="field-input"
                                 type="date"
+                                min={MIN_BIRTH_DATE}
                                 max={eventStartDate}
                                 value={guest.birth_date ?? ""}
                                 onChange={(e) => updateGuestBirthDate(index, e.target.value)}
@@ -1596,5 +1599,6 @@ function problemText(el: FormControl): string {
   if (v.typeMismatch) return `${label}: bitte eine gültige Adresse eingeben`;
   if (v.tooShort) return `${label} ist zu kurz`;
   if (v.rangeOverflow) return `${label} liegt nach dem Beginn der Freizeit`;
+  if (v.rangeUnderflow) return `${label}: bitte das Jahr prüfen`;
   return `${label}: bitte prüfen`;
 }

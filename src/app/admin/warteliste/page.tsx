@@ -69,10 +69,10 @@ export default async function WaitlistPage() {
                   <TableRow>
                     <TableHead className="w-16">Platz</TableHead>
                     <TableHead>Name</TableHead>
-                    <TableHead>Gäste</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Eingetragen</TableHead>
-                    <TableHead>Aktionen</TableHead>
+                    <TableHead className="w-16">Gäste</TableHead>
+                    <TableHead className="w-60">Status</TableHead>
+                    <TableHead className="w-40">Eingetragen</TableHead>
+                    <TableHead className="w-52">Aktionen</TableHead>
                   </TableRow>
                 </TableHeader>
                 {group.entries.map((w) => (
@@ -153,7 +153,11 @@ function EntryRow({
         <TableCell colSpan={5} className="pb-3 pt-0 whitespace-normal">
           <PeopleSummary
             people={people}
-            contact={{ last_name: w.contact_last_name }}
+            contact={{
+              first_name: w.contact_first_name,
+              last_name: w.contact_last_name,
+              email: w.contact_email,
+            }}
             second={people[0]?.request?.second_payer ?? null}
             eventStartDate={eventStartDate}
           />

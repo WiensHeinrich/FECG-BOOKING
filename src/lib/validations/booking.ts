@@ -1,10 +1,12 @@
 import { z } from "zod/v4";
+import { MIN_BIRTH_DATE } from "@/lib/config/birth-date";
 import { HELP_AREA_KEYS, HELP_MIN_COUNT, helpChoiceComplete } from "@/lib/config/help-areas";
 
 const isoDate = z
   .string()
   .max(20)
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein gültiges Datum eingeben");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Bitte ein gültiges Datum eingeben")
+  .refine((d) => d >= MIN_BIRTH_DATE, "Bitte prüft das Geburtsjahr");
 
 export const guestSchema = z.object({
   first_name: z.string().trim().min(1, "Vorname ist erforderlich").max(100, "Vorname zu lang (max. 100 Zeichen)"),
