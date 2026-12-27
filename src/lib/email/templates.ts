@@ -79,6 +79,11 @@ function buttons(...items: string[]) {
   return `<table ${TABLE}><tr><td style="padding-top: 8px;">${items.join("\n")}</td></tr></table>`;
 }
 
+/** Verweis auf eine Seite der Webseite im Fließtext */
+function textLink(label: string, path: string) {
+  return `<a href="${SITE_URL}${path}" style="color: #006d85; text-decoration: underline;">${label}</a>`;
+}
+
 function row(label: string, value: string) {
   return `<tr>
     <td valign="top" style="${TEXT} color: #666666; padding: 5px 12px 5px 0;">${label}</td>
@@ -346,6 +351,12 @@ export function secondPayerReservationEmail(data: {
       </p>
 
       ${renderGuestList(data.guests)}
+
+      ${card(`
+        ${heading("Bitte kurz lesen")}
+        <p style="margin: 0;">${esc(data.contactName)} hat bei der Anmeldung für euch den ${textLink("Teilnahmebedingungen", "/teilnahmebedingungen")}, den ${textLink("Grundsätzen der Gemeindefreizeit", "/grundsaetze")} und den ${textLink("Datenschutzhinweisen", "/datenschutz")} zugestimmt. Bitte lest sie kurz durch.</p>
+        <p style="margin: 12px 0 0;"><strong>Fotos und Videos:</strong> Bei der Freizeit machen wir Fotos und Videos und zeigen sie wie in den Datenschutzhinweisen beschrieben. Wer nicht zu sehen sein möchte, antwortet einfach auf diese E-Mail und kann trotzdem an allem teilnehmen. Schreibt uns auch, wenn ihr mit etwas anderem nicht einverstanden seid.</p>
+      `)}
 
       <p>Änderungen und eine Stornierung laufen über ${esc(data.contactName)}. Wisst ihr nichts von dieser Anmeldung? Dann antwortet bitte kurz auf diese E-Mail oder schreibt dem Freizeitteam.</p>
     `),
