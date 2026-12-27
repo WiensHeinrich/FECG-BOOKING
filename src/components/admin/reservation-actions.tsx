@@ -73,9 +73,15 @@ export function ReservationActions({
     if (result.error) {
       toast.error(result.error);
     } else {
-      toast.success("Reservierung storniert. Der Gast wurde per E-Mail benachrichtigt.");
-      setShowCancelDialog(false);
-      router.refresh();
+      toast.success(
+        result.promoted?.length
+          ? `Reservierung storniert. Von der Warteliste nachgerückt: ${result.promoted.join(", ")}.`
+          : "Reservierung storniert. Der Gast wurde per E-Mail benachrichtigt.",
+        { duration: 10000 }
+      );
+      // Erledigt: zurück zur Liste, dort steht die Reservierung als storniert
+      router.push("/admin/reservierungen");
+      return;
     }
     setLoading(null);
   }
@@ -163,7 +169,8 @@ export function ReservationActions({
               <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 space-y-4">
                 <h4 className="font-semibold text-destructive">Reservierung stornieren</h4>
                 <p className="text-sm text-muted-foreground">
-                  Der Gast erhält eine E-Mail mit dem Stornierungsgrund.
+                  Der Gast erhält eine E-Mail mit dem Stornierungsgrund. Steht jemand auf der Warteliste,
+                  geht das Haus sofort an die nächste Familie.
                 </p>
 
                 <div className="space-y-2">

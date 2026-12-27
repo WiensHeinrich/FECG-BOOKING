@@ -250,6 +250,8 @@ export function reservationConfirmationEmail(data: {
   guests: GuestEmailData[];
   /** nur bei getrennter Zahlung: eigener Anteil und Anteil der zweiten Familie */
   split?: { own: ShareEmailData; other: ShareEmailData } | null;
+  /** von der Warteliste nachgerückt */
+  fromWaitlist?: boolean;
 }) {
   const split = data.split;
   const expiryDate = new Date(data.expiresAt).toLocaleDateString("de-DE", {
@@ -259,10 +261,13 @@ export function reservationConfirmationEmail(data: {
   });
 
   return {
-    subject: `Reservierung bestätigt - ${data.houseTypeName}`,
+    subject: data.fromWaitlist
+      ? `Ihr seid nachgerückt: ${data.houseTypeName} ist für euch reserviert`
+      : `Reservierung bestätigt - ${data.houseTypeName}`,
     html: emailLayout("FECG Gemeindefreizeit 2027", `
       ${hello(greeting(data.firstName, data.contactGender))}
-      <p>Eure Reservierung wurde erfolgreich erstellt! ${split ? `Bitte überweist euren Anteil` : `Bitte überweist den Gesamtbetrag (Hauspreis und Kurtaxe)`} bis zum <strong>${expiryDate}</strong>.${split ? ` Die zweite Familie hat eine eigene E-Mail mit ihrem Anteil bekommen.` : ""}</p>
+      ${data.fromWaitlist ? `<p><strong>Gute Nachricht:</strong> Eine Unterkunft ist frei geworden und ihr seid von der Warteliste nachgerückt. Passt es für euch nicht mehr? Dann storniert bitte bald über den Knopf unten, damit die nächste Familie nachrücken kann.</p>` : ""}
+      <p>${data.fromWaitlist ? "Wir haben die Unterkunft für euch reserviert." : "Eure Reservierung wurde erfolgreich erstellt!"} ${split ? `Bitte überweist euren Anteil` : `Bitte überweist den Gesamtbetrag (Hauspreis und Kurtaxe)`} bis zum <strong>${expiryDate}</strong>.${split ? ` Die zweite Familie hat eine eigene E-Mail mit ihrem Anteil bekommen.` : ""}</p>
 
       ${card(`
         ${heading("Eure Reservierung")}
@@ -562,8 +567,43 @@ export function waitlistConfirmationEmail(data: {
 
       ${highlight(`
         <p style="margin: 0;"><strong>Wie geht es weiter?</strong></p>
-        <p style="margin: 8px 0 0 0;">Sobald eine Unterkunft dieses Typs frei wird, benachrichtigen wir euch und überführen eure Anmeldung in eine verbindliche Reservierung. Ihr erhaltet dann eine E-Mail mit allen Zahlungsdaten.</p>
+        <p style="margin: 8px 0 0 0;">Wird eine Unterkunft dieser Art frei, rückt ihr der Reihe nach automatisch nach. Wir reservieren sie dann für euch und schicken euch eine E-Mail mit allen Zahlungsdaten. Bis dahin müsst ihr nichts tun und nichts bezahlen. Habt ihr es euch anders überlegt? Dann antwortet kurz auf diese E-Mail.</p>
       `)}
+    `),
+  };
+}
+
+/** An das Team: Familien sind von der Warteliste nachgerückt */
+export function adminWaitlistPromotedEmail(
+  entries: {
+    name: string;
+    email: string;
+    phone: string | null;
+    houseTypeName: string;
+    houseLabel: string;
+    expiresAt: string;
+  }[]
+) {
+  return {
+    subject:
+      entries.length === 1
+        ? `Von der Warteliste nachgerückt: ${entries[0].name} - ${entries[0].houseTypeName}`
+        : `Von der Warteliste nachgerückt: ${entries.length} Familien`,
+    html: emailLayout("Von der Warteliste nachgerückt", `
+      <p>Es ist eine Unterkunft frei geworden. Sie ging automatisch an die Warteliste, die Zahlungsdaten sind verschickt.</p>
+      ${entries
+        .map((e) =>
+          card(`
+        ${heading(esc(e.name))}
+        <table ${TABLE}>
+          ${row("Unterkunft", `${esc(e.houseTypeName)} - ${esc(e.houseLabel)}`)}
+          ${row("E-Mail", esc(e.email))}
+          ${e.phone ? row("Telefon", esc(e.phone)) : ""}
+          ${row("Zahlung bis", new Date(e.expiresAt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }))}
+        </table>
+      `)
+        )
+        .join("")}
     `),
   };
 }

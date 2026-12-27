@@ -7,6 +7,7 @@ import { formatCurrency } from "@/lib/utils/format";
 import { sendEmail } from "@/lib/email/send";
 import { cancellationEmail, emailLayout } from "@/lib/email/templates";
 import { loadShares } from "@/lib/queries/shares";
+import { promoteFromWaitlist } from "@/lib/waitlist";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 
 async function hashToken(token: string): Promise<string> {
@@ -49,7 +50,7 @@ export async function publicCancelReservation(
   const { data: reservation } = await supabase
     .from("reservations")
     .select(
-      "id, status, confirmation_token_hash, house_id, contact_first_name, contact_email, contact_gender, house:houses!inner(house_type:house_types!inner(name))"
+      "id, status, confirmation_token_hash, house_id, contact_first_name, contact_email, contact_gender, house:houses!inner(house_type_id, house_type:house_types!inner(name))"
     )
     .eq("id", reservationId)
     .single();
@@ -106,7 +107,7 @@ export async function publicCancelReservation(
   }
 
   // 5. Stornierungs-E-Mail an den Gast
-  const ht = reservation.house as unknown as { house_type: { name: string } };
+  const ht = reservation.house as unknown as { house_type_id: string; house_type: { name: string } };
   const email = cancellationEmail({
     firstName: reservation.contact_first_name,
     contactGender: reservation.contact_gender ?? null,
@@ -148,6 +149,9 @@ export async function publicCancelReservation(
     if (second && secondEmail) await sendEmail({ to: second.email, ...secondEmail }).catch(console.error);
     await sendEmail(adminMail).catch(console.error);
   });
+
+  // Das freie Haus geht zuerst an die Warteliste
+  await promoteFromWaitlist(supabase, ht.house_type_id);
 
   revalidatePath("/admin");
   revalidatePath("/admin/reservierungen");

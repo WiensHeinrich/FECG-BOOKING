@@ -8,12 +8,11 @@ import { sendEmail } from "@/lib/email/send";
 import {
   bookingConfirmedEmail,
   cancellationEmail,
-  reservationConfirmationEmail,
   shareReceivedEmail,
 } from "@/lib/email/templates";
 import { loadShares } from "@/lib/queries/shares";
+import { convertWaitlistEntry, promoteFromWaitlist } from "@/lib/waitlist";
 import type { Payer } from "@/lib/types/database";
-import { ADMIN_EMAIL } from "@/lib/email/resend";
 
 export async function confirmPayment(reservationId: string) {
   await requireAdminAccess();
@@ -202,7 +201,7 @@ export async function cancelReservation(
   // Reservierungsdaten laden (für E-Mail + Haus freigeben)
   const { data: reservation } = await supabase
     .from("reservations")
-    .select("house_id, contact_first_name, contact_email, contact_gender, house:houses!inner(house_type:house_types!inner(name))")
+    .select("house_id, contact_first_name, contact_email, contact_gender, house:houses!inner(house_type_id, house_type:house_types!inner(name))")
     .eq("id", reservationId)
     .single();
   const shares = (await loadShares(supabase, [reservationId])).get(reservationId) ?? [];
@@ -253,12 +252,16 @@ export async function cancelReservation(
     });
   }
 
+  // Das freie Haus geht zuerst an die Warteliste
+  const houseTypeId = (reservation?.house as unknown as { house_type_id: string } | undefined)?.house_type_id;
+  const promoted = houseTypeId ? await promoteFromWaitlist(supabase, houseTypeId) : [];
+
   revalidatePath("/admin");
   revalidatePath("/admin/reservierungen");
   revalidatePath("/admin/haeuser");
   revalidatePath("/admin/warteliste");
   revalidatePath("/", "layout");
-  return { success: true };
+  return { success: true, promoted: promoted.map((p) => p.name) };
 }
 
 export async function deleteReservation(reservationId: string) {
@@ -268,7 +271,7 @@ export async function deleteReservation(reservationId: string) {
   // 1. Haus-ID laden, damit wir es danach freigeben können
   const { data: reservation } = await supabase
     .from("reservations")
-    .select("house_id")
+    .select("house_id, house:houses!inner(house_type_id)")
     .eq("id", reservationId)
     .single();
 
@@ -303,13 +306,17 @@ export async function deleteReservation(reservationId: string) {
       .eq("id", reservation.house_id);
   }
 
+  // 7. Das freie Haus geht zuerst an die Warteliste
+  const houseTypeId = (reservation?.house as unknown as { house_type_id: string } | undefined)?.house_type_id;
+  const promoted = houseTypeId ? await promoteFromWaitlist(supabase, houseTypeId) : [];
+
   revalidatePath("/admin");
   revalidatePath("/admin/reservierungen");
   revalidatePath("/admin/haeuser");
   revalidatePath("/admin/warteliste");
   revalidatePath("/anmeldung");
   revalidatePath("/", "layout");
-  return { success: true };
+  return { success: true, promoted: promoted.map((p) => p.name) };
 }
 
 export async function extendReservation(reservationId: string, days: number) {
@@ -385,6 +392,9 @@ export async function revertReservationStatus(reservationId: string) {
       })
       .eq("id", reservationId);
 
+    if (error?.code === "23505") {
+      return { error: "Das Haus ist inzwischen an eine andere Familie vergeben." };
+    }
     if (error) {
       return { error: "Status konnte nicht zurückgesetzt werden." };
     }
@@ -494,189 +504,9 @@ export async function removeFromWaitlist(entryId: string) {
 
 export async function convertWaitlistToReservation(waitlistEntryId: string) {
   await requireAdminAccess();
-  const supabase = createAdminClient();
 
-  // 1. Warteliste-Eintrag laden
-  const { data: entry, error: entryError } = await supabase
-    .from("waitlist")
-    .select("*, house_type:house_types!inner(name, price_per_house)")
-    .eq("id", waitlistEntryId)
-    .single();
-
-  if (entryError || !entry) {
-    return { error: "Wartelisteneintrag nicht gefunden." };
-  }
-
-  if (entry.status !== "wartend") {
-    return { error: "Dieser Eintrag ist nicht mehr wartend." };
-  }
-
-  // 2. Freies Haus suchen
-  const { data: house } = await supabase
-    .from("houses")
-    .select("id, house_number, label")
-    .eq("house_type_id", entry.house_type_id)
-    .eq("is_available", true)
-    .order("house_number")
-    .limit(100);
-
-  if (!house || house.length === 0) {
-    return { error: "Keine freien Häuser für diesen Unterkunftstyp." };
-  }
-
-  // Prüfe welches Haus keine aktive Reservierung hat
-  let freeHouse = null;
-  for (const h of house) {
-    const { data: existing } = await supabase
-      .from("reservations")
-      .select("id")
-      .eq("house_id", h.id)
-      .in("status", ["reserviert", "bestaetigt"])
-      .limit(1);
-
-    if (!existing || existing.length === 0) {
-      freeHouse = h;
-      break;
-    }
-  }
-
-  if (!freeHouse) {
-    return { error: "Alle Häuser dieses Typs sind belegt." };
-  }
-
-  // 3. Event-Daten laden
-  const { data: event } = await supabase
-    .from("events")
-    .select("bank_account_holder, bank_iban, bank_bic, bank_reference_prefix, reservation_validity_days")
-    .eq("id", entry.event_id)
-    .single();
-
-  if (!event) {
-    return { error: "Event nicht gefunden." };
-  }
-
-  // 4. Reservierung erstellen
-  const reservationId = crypto.randomUUID();
-  const confirmationToken = crypto.randomUUID().replace(/-/g, "");
-  const paymentReference =
-    (event.bank_reference_prefix || "GF") + "-" + reservationId.split("-")[0].toUpperCase();
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + (event.reservation_validity_days || 14));
-
-  const ht = entry.house_type as unknown as { name: string; price_per_house: number };
-
-  const { error: insertError } = await supabase
-    .from("reservations")
-    .insert({
-      id: reservationId,
-      event_id: entry.event_id,
-      house_id: freeHouse.id,
-      contact_first_name: entry.contact_first_name,
-      contact_last_name: entry.contact_last_name,
-      contact_email: entry.contact_email,
-      contact_phone: entry.contact_phone,
-      contact_gender: entry.contact_gender ?? null,
-      total_price: ht.price_per_house,
-      payment_reference: paymentReference,
-      expires_at: expiresAt.toISOString(),
-      confirmation_token_hash: await hashToken(confirmationToken),
-      status: "reserviert",
-      payment_status: "ausstehend",
-    });
-
-  if (insertError) {
-    console.error("Insert reservation error:", insertError);
-    return { error: `Reservierung konnte nicht erstellt werden: ${insertError.message}` };
-  }
-
-  // 5. Gäste aus guests_json übernehmen
-  const guestsJson = (entry as unknown as { guests_json: unknown[] }).guests_json;
-  if (guestsJson && Array.isArray(guestsJson) && guestsJson.length > 0) {
-    // Mithilfe nur mitschicken, wenn sie angegeben wurde (Spalte aus Migration 016)
-    const withHelp = guestsJson.some(
-      (rawG) => Array.isArray((rawG as Record<string, unknown>).help_areas)
-    );
-    const guestRows = guestsJson.map((rawG: unknown, i: number) => {
-      const g = rawG as Record<string, unknown>;
-      return ({
-      ...(withHelp ? { help_areas: Array.isArray(g.help_areas) ? g.help_areas : [] } : {}),
-      reservation_id: reservationId,
-      first_name: (g.first_name as string) || "",
-      last_name: (g.last_name as string) || "",
-      birth_date: g.birth_date && g.birth_date !== "" ? g.birth_date : null,
-      is_child: g.is_child ?? false,
-      gender: g.gender || null,
-      dietary_notes: g.dietary_notes || null,
-      sort_order: i,
-    });
-    });
-
-    const { error: guestsError } = await supabase.from("guests").insert(guestRows);
-    if (guestsError) {
-      console.error("Insert guests error:", guestsError);
-    }
-  }
-
-  // Gesamtbetrag nach Preisberechnung in der Datenbank (Hauspreis + Kurtaxe) neu laden
-  const { data: priced } = await supabase
-    .from("reservations")
-    .select("total_price, accommodation_price, tourist_tax, extra_beds, extra_bed_total, pricing_nights")
-    .eq("id", reservationId)
-    .single();
-
-  // 6. Warteliste-Eintrag als umgewandelt markieren
-  await supabase
-    .from("waitlist")
-    .update({
-      status: "umgewandelt",
-      converted_reservation_id: reservationId,
-    })
-    .eq("id", waitlistEntryId);
-
-  // 7. Bestätigungs-E-Mail an den Gast senden
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-  const confirmationUrl = `${siteUrl}/anmeldung/bestaetigung?id=${reservationId}&token=${encodeURIComponent(confirmationToken)}`;
-
-  const emailGuests = (guestsJson || []).map((rawG: unknown) => {
-    const g = rawG as Record<string, unknown>;
-    return {
-      first_name: (g.first_name as string) || "",
-      last_name: (g.last_name as string) || "",
-      birth_date: (g.birth_date as string) || null,
-      is_child: (g.is_child as boolean) ?? false,
-      gender: (g.gender as string) || null,
-      dietary_notes: (g.dietary_notes as string) || null,
-    };
-  });
-
-  const email = reservationConfirmationEmail({
-    firstName: entry.contact_first_name,
-    lastName: entry.contact_last_name,
-    contactEmail: entry.contact_email,
-    contactPhone: entry.contact_phone,
-    contactGender: entry.contact_gender ?? null,
-    houseTypeName: ht.name,
-    houseLabel: freeHouse.label || `Haus ${freeHouse.house_number}`,
-    totalPrice: priced?.total_price ?? ht.price_per_house,
-    breakdown: priced
-      ? {
-          accommodationPrice: priced.accommodation_price,
-          touristTax: priced.tourist_tax,
-          extraBeds: priced.extra_beds ?? 0,
-          extraBedTotal: priced.extra_bed_total,
-          nights: priced.pricing_nights,
-        }
-      : null,
-    paymentReference,
-    expiresAt: expiresAt.toISOString(),
-    bankAccountHolder: event.bank_account_holder,
-    bankIban: event.bank_iban,
-    bankBic: event.bank_bic,
-    confirmationUrl,
-    guests: emailGuests,
-  });
-
-  sendEmail({ to: entry.contact_email, ...email }).catch(console.error);
+  const result = await convertWaitlistEntry(createAdminClient(), waitlistEntryId);
+  if ("error" in result) return { error: result.error };
 
   revalidatePath("/admin");
   revalidatePath("/admin/warteliste");
@@ -685,13 +515,4 @@ export async function convertWaitlistToReservation(waitlistEntryId: string) {
   revalidatePath("/anmeldung");
   revalidatePath("/", "layout");
   return { success: true };
-}
-
-// Hilfsfunktion: Token hashen (SHA-256)
-async function hashToken(token: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(token);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }

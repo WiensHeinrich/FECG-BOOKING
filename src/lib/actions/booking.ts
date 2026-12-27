@@ -20,6 +20,7 @@ import {
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 import type { Reservation } from "@/lib/types/database";
 import { loadShares } from "@/lib/queries/shares";
+import { promoteFromWaitlist } from "@/lib/waitlist";
 import { formatDateRange } from "@/lib/utils/format";
 import { dbMessage } from "@/lib/utils/db-messages";
 
@@ -172,6 +173,11 @@ export async function createReservation(formData: BookingFormInput) {
 
   const data = parsed.data;
   const supabase = await createClient();
+
+  // Wartet schon jemand auf diese Unterkunftsart, geht ein frei gewordenes Haus zuerst an die Warteliste
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    await promoteFromWaitlist(createAdminClient(), data.house_type_id);
+  }
 
   const callRpc = () =>
     supabase.rpc("create_public_reservation", {

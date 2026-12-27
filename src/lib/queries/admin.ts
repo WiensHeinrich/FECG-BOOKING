@@ -181,7 +181,8 @@ export async function getWaitlist(eventId: string) {
     .from("waitlist")
     .select("*, house_type:house_types!inner(name)")
     .eq("event_id", eventId)
-    .order("position");
+    .order("position")
+    .order("created_at");
 
   if (error) {
     console.error("getWaitlist error:", error);

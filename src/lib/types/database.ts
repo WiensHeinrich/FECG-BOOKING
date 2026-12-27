@@ -139,6 +139,7 @@ export interface WaitlistEntry {
   contact_email: string
   contact_phone: string | null
   guest_count: number
+  guests_json: unknown
   status: WaitlistStatus
   position: number
   notified_at: string | null

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/send";
 import { emailLayout, otherShareOpenEmail, paymentReminderEmail } from "@/lib/email/templates";
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 import { loadShares } from "@/lib/queries/shares";
+import { promoteFromWaitlist } from "@/lib/waitlist";
 import { formatCurrency } from "@/lib/utils/format";
 import { escapeHtml } from "@/lib/utils/html";
 
@@ -182,10 +184,15 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // 3. Sicherheitsnetz: freie Häuser an die Warteliste vergeben, falls es vorher nicht geklappt hat
+  const promoted = await promoteFromWaitlist(supabase);
+  if (promoted.length > 0) revalidatePath("/", "layout");
+
   return NextResponse.json({
     ok: true,
     reminders,
     overdueNotifications,
+    promoted: promoted.length,
     timestamp: new Date().toISOString(),
   });
 }

@@ -207,7 +207,7 @@ export function BookingWizard({
       })
     : null;
 
-  const isSplit = splitPaymentEnabled && splitChecked && !isSoldOut;
+  const isSplit = splitPaymentEnabled && splitChecked;
   /** Anteile beider Familien, null solange noch nicht alle Gäste zugeordnet sind */
   const shares =
     isSplit && price
@@ -253,7 +253,7 @@ export function BookingWizard({
    */
   const smallerGroup = range.min - 1;
   const smallerOptions =
-    selectedType && !isSoldOut && smallerGroup >= 1
+    selectedType && smallerGroup >= 1
       ? houseTypes
           .filter((ht) => {
             if (ht.id === selectedType.id) return false;
@@ -465,23 +465,21 @@ export function BookingWizard({
       });
     }
     // Mithilfe: jeder Gast ab 14 wählt mindestens vier Bereiche oder "Egal, teilt mich ein"
-    if (!isSoldOut) {
-      effectiveGuests.forEach((g, i) => {
-        if (!canHelp(g) || helpChoiceComplete(g.help_areas)) return;
-        const chosen = (g.help_areas ?? []).length;
-        const missing = HELP_MIN_COUNT - chosen;
-        const fullName = [g.first_name, g.last_name].filter(Boolean).join(" ").trim();
-        toOpen.add(i);
-        found.push({
-          section: fullName ? `Gast ${i + 1} (${fullName})` : `Gast ${i + 1}`,
-          text:
-            chosen === 0
-              ? `Mithilfe: bitte mindestens ${HELP_MIN_COUNT} Bereiche wählen oder „Egal, teilt mich ein“`
-              : `Mithilfe: noch ${missing} ${missing === 1 ? "Bereich" : "Bereiche"} wählen (mindestens ${HELP_MIN_COUNT}) oder „Egal, teilt mich ein“`,
-          el: form.querySelector<HTMLElement>(`[data-help-index="${i}"] input`),
-        });
+    effectiveGuests.forEach((g, i) => {
+      if (!canHelp(g) || helpChoiceComplete(g.help_areas)) return;
+      const chosen = (g.help_areas ?? []).length;
+      const missing = HELP_MIN_COUNT - chosen;
+      const fullName = [g.first_name, g.last_name].filter(Boolean).join(" ").trim();
+      toOpen.add(i);
+      found.push({
+        section: fullName ? `Gast ${i + 1} (${fullName})` : `Gast ${i + 1}`,
+        text:
+          chosen === 0
+            ? `Mithilfe: bitte mindestens ${HELP_MIN_COUNT} Bereiche wählen oder „Egal, teilt mich ein“`
+            : `Mithilfe: noch ${missing} ${missing === 1 ? "Bereich" : "Bereiche"} wählen (mindestens ${HELP_MIN_COUNT}) oder „Egal, teilt mich ein“`,
+        el: form.querySelector<HTMLElement>(`[data-help-index="${i}"] input`),
       });
-    }
+    });
 
     if (found.length > 0) {
       // Zugeklappte Gäste mit fehlenden Angaben öffnen, damit der Sprung zum Feld funktioniert
@@ -511,7 +509,7 @@ export function BookingWizard({
   function submit() {
     setError(null);
     if (!selectedType) return;
-    if (!isSoldOut && !rulesAccepted) {
+    if (!rulesAccepted) {
       setError("Bitte bestätigt die Teilnahmebedingungen, die Grundsätze der Gemeindefreizeit und die Datenschutzhinweise.");
       return;
     }
@@ -521,41 +519,31 @@ export function BookingWizard({
       payer: isSplit ? g.payer : undefined,
       sort_order: i,
     }));
+    const payload = {
+      event_id: eventId,
+      house_type_id: selectedType.id,
+      contact_first_name: contact.first_name,
+      contact_last_name: contact.last_name,
+      contact_email: contact.email,
+      contact_phone: contact.phone,
+      contact_gender: (contact.gender as "maennlich" | "weiblich") || undefined,
+      contact_birth_date: contact.birth_date || undefined,
+      contact_dietary_notes: contact.dietary_notes || undefined,
+      guests: guestPayload,
+      second_payer: isSplit
+        ? {
+            first_name: second.first_name.trim(),
+            last_name: second.last_name.trim(),
+            email: second.email.trim(),
+          }
+        : undefined,
+      extra_beds: extraBeds,
+      rules_accepted: true as const,
+    };
     startTransition(async () => {
       const result = isSoldOut
-        ? await joinWaitlist({
-            event_id: eventId,
-            house_type_id: selectedType.id,
-            contact_first_name: contact.first_name,
-            contact_last_name: contact.last_name,
-            contact_email: contact.email,
-            contact_phone: contact.phone,
-            contact_gender: (contact.gender as "maennlich" | "weiblich") || undefined,
-            guest_count: guests.length,
-            guests: guestPayload,
-          })
-        : await createReservation({
-            event_id: eventId,
-            house_type_id: selectedType.id,
-            house_id: selectedHouse?.house_id,
-            contact_first_name: contact.first_name,
-            contact_last_name: contact.last_name,
-            contact_email: contact.email,
-            contact_phone: contact.phone,
-            contact_gender: (contact.gender as "maennlich" | "weiblich") || undefined,
-            contact_birth_date: contact.birth_date || undefined,
-            contact_dietary_notes: contact.dietary_notes || undefined,
-            guests: guestPayload,
-            second_payer: isSplit
-              ? {
-                  first_name: second.first_name.trim(),
-                  last_name: second.last_name.trim(),
-                  email: second.email.trim(),
-                }
-              : undefined,
-            extra_beds: extraBeds,
-            rules_accepted: true as const,
-          });
+        ? await joinWaitlist(payload)
+        : await createReservation({ ...payload, house_id: selectedHouse?.house_id });
       if (result?.error) {
         if ("houseTaken" in result && result.houseTaken) {
           // Wunschhaus inzwischen vergeben: Auswahl zurücksetzen und Belegung neu laden
@@ -715,88 +703,88 @@ export function BookingWizard({
               className="my-[13px] hidden h-[120px] w-full rounded-[9px] object-cover object-[50%_75%] wide:block"
             />
 
-            {isSoldOut ? (
+            {isSoldOut && (
               <div className="mt-[18px] border-t border-border pt-[14px] text-[15px] text-muted-foreground">
-                Dieser Unterkunftstyp ist aktuell ausgebucht. Ihr werdet auf die Warteliste gesetzt und
-                vom Freizeitteam benachrichtigt, sobald eine Unterkunft frei wird. Es entstehen jetzt
-                keine Kosten.
+                Diese Unterkunft ist aktuell ausgebucht. Tragt euch auf die Warteliste ein: Wird eine frei,
+                rückt ihr der Reihe nach automatisch nach und bekommt eine E-Mail.{" "}
+                <strong className="font-semibold text-foreground">Jetzt müsst ihr nichts bezahlen.</strong> Der
+                Betrag unten gilt erst, wenn ihr nachrückt.
               </div>
-            ) : (
-              price && (
-                <>
-                  <div className="mt-[18px] grid gap-[10px] border-t border-border pt-[14px] text-[15px]">
-                    <Row label={`Hauspreis · ${nightsLabel(nights)}`} value={formatCurrency(price.accommodationPrice)} />
-                    {price.extraBeds > 0 && (
-                      <Row
-                        label={`${price.extraBeds}x Zustellbett · ${formatCurrency(rates.extraBedPricePerDay)}/Tag`}
-                        value={formatCurrency(price.extraBedTotal)}
-                      />
-                    )}
-                    {price.adults > 0 && (
-                      <Row
-                        label={`Kurtaxe · ${price.adults}x ab ${rates.adultMinAge} Jahren`}
-                        value={formatCurrency(price.adultTax)}
-                      />
-                    )}
-                    {price.children > 0 && (
-                      <Row
-                        label={`Kurtaxe · ${price.children}x ${rates.childMinAge}–${rates.adultMinAge - 1} Jahre`}
-                        value={formatCurrency(price.childTax)}
-                      />
-                    )}
-                    {price.exempt > 0 && (
-                      <Row label={`${price.exempt}x Kinder unter ${rates.childMinAge} Jahren`} value="kostenfrei" />
-                    )}
-                    {taxPending && (
-                      <Row
-                        label={
-                          guestsWithBirth.length === 0
-                            ? "Kurtaxe · je nach Alter der Gäste"
-                            : `Kurtaxe · ${missingBirth} ${missingBirth === 1 ? "Geburtsdatum fehlt" : "Geburtsdaten fehlen"} noch`
-                        }
-                        value="folgt"
-                      />
-                    )}
-                  </div>
-                  <div className="mt-[15px] flex items-center justify-between gap-4 border-t border-border pt-4">
-                    <span>{taxPending ? "Zwischensumme" : "Gesamtbetrag"}</span>
-                    <strong className="text-[30px] font-medium tracking-[-0.7px]">{formatCurrency(price.total)}</strong>
-                  </div>
-                  {isSplit && (
-                    <div className="mt-3 rounded-lg bg-sage p-[13px] text-[15px]" data-split-summary="">
-                      <p className="mb-2 font-semibold">Ihr zahlt getrennt</p>
-                      {shares ? (
-                        <div className="grid gap-[7px]">
-                          <Row label={familyLabel(1)} value={formatCurrency(shares.first)} />
-                          <Row label={familyLabel(2)} value={formatCurrency(shares.second)} />
-                        </div>
-                      ) : (
-                        <p className="text-muted-foreground">
-                          Die Anteile seht ihr hier, sobald alle Gäste einer Familie zugeordnet sind.
-                        </p>
-                      )}
-                      <p className="mt-2 text-[14px] leading-[1.5] text-muted-foreground">
-                        {taxPending && shares && "Noch ohne die fehlende Kurtaxe. "}
-                        Der Hauspreis wird nach Personen geteilt, die Kurtaxe zahlt jede Familie für ihre
-                        eigenen Gäste.
+            )}
+            {price && (
+              <>
+                <div className="mt-[18px] grid gap-[10px] border-t border-border pt-[14px] text-[15px]">
+                  <Row label={`Hauspreis · ${nightsLabel(nights)}`} value={formatCurrency(price.accommodationPrice)} />
+                  {price.extraBeds > 0 && (
+                    <Row
+                      label={`${price.extraBeds}x Zustellbett · ${formatCurrency(rates.extraBedPricePerDay)}/Tag`}
+                      value={formatCurrency(price.extraBedTotal)}
+                    />
+                  )}
+                  {price.adults > 0 && (
+                    <Row
+                      label={`Kurtaxe · ${price.adults}x ab ${rates.adultMinAge} Jahren`}
+                      value={formatCurrency(price.adultTax)}
+                    />
+                  )}
+                  {price.children > 0 && (
+                    <Row
+                      label={`Kurtaxe · ${price.children}x ${rates.childMinAge}–${rates.adultMinAge - 1} Jahre`}
+                      value={formatCurrency(price.childTax)}
+                    />
+                  )}
+                  {price.exempt > 0 && (
+                    <Row label={`${price.exempt}x Kinder unter ${rates.childMinAge} Jahren`} value="kostenfrei" />
+                  )}
+                  {taxPending && (
+                    <Row
+                      label={
+                        guestsWithBirth.length === 0
+                          ? "Kurtaxe · je nach Alter der Gäste"
+                          : `Kurtaxe · ${missingBirth} ${missingBirth === 1 ? "Geburtsdatum fehlt" : "Geburtsdaten fehlen"} noch`
+                      }
+                      value="folgt"
+                    />
+                  )}
+                </div>
+                <div className="mt-[15px] flex items-center justify-between gap-4 border-t border-border pt-4">
+                  <span>{taxPending ? "Zwischensumme" : "Gesamtbetrag"}</span>
+                  <strong className="text-[30px] font-medium tracking-[-0.7px]">{formatCurrency(price.total)}</strong>
+                </div>
+                {isSplit && (
+                  <div className="mt-3 rounded-lg bg-sage p-[13px] text-[15px]" data-split-summary="">
+                    <p className="mb-2 font-semibold">Ihr zahlt getrennt</p>
+                    {shares ? (
+                      <div className="grid gap-[7px]">
+                        <Row label={familyLabel(1)} value={formatCurrency(shares.first)} />
+                        <Row label={familyLabel(2)} value={formatCurrency(shares.second)} />
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        Die Anteile seht ihr hier, sobald alle Gäste einer Familie zugeordnet sind.
                       </p>
-                    </div>
-                  )}
-                  {taxPending ? (
-                    <p className="pt-3 text-[14px] leading-[1.7] text-muted-foreground">
-                      Dazu kommt die Kurtaxe. Sie richtet sich nach dem Alter und wird hier ergänzt, sobald
-                      ihr die Geburtsdaten eintragt: ab {rates.adultMinAge} Jahren{" "}
-                      {formatCurrency(rates.adultRate)}, von {rates.childMinAge} bis {rates.adultMinAge - 1}{" "}
-                      Jahren {formatCurrency(rates.childRate)} pro Nacht, jüngere Kinder sind frei.
+                    )}
+                    <p className="mt-2 text-[14px] leading-[1.5] text-muted-foreground">
+                      {taxPending && shares && "Noch ohne die fehlende Kurtaxe. "}
+                      Der Hauspreis wird nach Personen geteilt, die Kurtaxe zahlt jede Familie für ihre
+                      eigenen Gäste.
                     </p>
-                  ) : (
-                    <p className="pt-3 text-[14px] leading-[1.7] text-muted-foreground">
-                      Inklusive Kurtaxe. {isSplit ? "Beide Anteile werden" : "Der Gesamtbetrag wird"} vorab überwiesen, die Kurtaxe führt das
-                      Freizeitteam gesammelt an das Feriendorf ab.
-                    </p>
-                  )}
-                </>
-              )
+                  </div>
+                )}
+                {taxPending ? (
+                  <p className="pt-3 text-[14px] leading-[1.7] text-muted-foreground">
+                    Dazu kommt die Kurtaxe. Sie richtet sich nach dem Alter und wird hier ergänzt, sobald
+                    ihr die Geburtsdaten eintragt: ab {rates.adultMinAge} Jahren{" "}
+                    {formatCurrency(rates.adultRate)}, von {rates.childMinAge} bis {rates.adultMinAge - 1}{" "}
+                    Jahren {formatCurrency(rates.childRate)} pro Nacht, jüngere Kinder sind frei.
+                  </p>
+                ) : (
+                  <p className="pt-3 text-[14px] leading-[1.7] text-muted-foreground">
+                    Inklusive Kurtaxe. {isSplit ? "Beide Anteile werden" : "Der Gesamtbetrag wird"} vorab überwiesen, die Kurtaxe führt das
+                    Freizeitteam gesammelt an das Feriendorf ab.
+                  </p>
+                )}
+              </>
             )}
           </aside>
 
@@ -871,7 +859,7 @@ export function BookingWizard({
                       <RadioOption name="contact_gender" label="Weiblich" checked={contact.gender === "weiblich"} onChange={() => setContact((c) => ({ ...c, gender: "weiblich" }))} />
                     </div>
                   </fieldset>
-                  <Field id="contact_birth_date" label={contactIsGuest && !isSoldOut ? "Geburtsdatum *" : "Geburtsdatum"} hint={ageHint(contact.birth_date, eventStartDate, true)}>
+                  <Field id="contact_birth_date" label={contactIsGuest ? "Geburtsdatum *" : "Geburtsdatum"} hint={ageHint(contact.birth_date, eventStartDate, true)}>
                     <span className="date-field" data-empty={!contact.birth_date}>
                       <input
                         id="contact_birth_date"
@@ -881,7 +869,7 @@ export function BookingWizard({
                         max={eventStartDate}
                         value={contact.birth_date}
                         onChange={(e) => setContact((c) => ({ ...c, birth_date: e.target.value }))}
-                        required={contactIsGuest && !isSoldOut}
+                        required={contactIsGuest}
                       />
                     </span>
                   </Field>
@@ -911,15 +899,13 @@ export function BookingWizard({
                 <p className="mb-2 mt-[25px] text-[19px] font-semibold">Eure Mitreisenden</p>
                 <p className="text-small">
                   {isSoldOut
-                    ? "Tragt trotzdem alle Gäste ein, dann können wir euch direkt übernehmen, sobald eine Unterkunft frei wird."
+                    ? `Tragt bitte schon alle Gäste ein, mindestens ${range.min}, höchstens ${range.max}. Dann könnt ihr automatisch nachrücken, sobald eine Unterkunft frei wird.`
                     : `Alle Personen, die im ${selectedType.name} übernachten: mindestens ${range.min}, höchstens ${range.max}. Das Geburtsdatum brauchen wir für die Kurtaxe.`}
                 </p>
-                {!isSoldOut && (
-                  <ShareHint className="mt-3" splitPayment={splitPaymentEnabled}>
-                    Tragt dazu einfach alle Personen hier ein.
-                  </ShareHint>
-                )}
-                {!isSoldOut && splitPaymentEnabled && (
+                <ShareHint className="mt-3" splitPayment={splitPaymentEnabled}>
+                  Tragt dazu einfach alle Personen hier ein.
+                </ShareHint>
+                {splitPaymentEnabled && (
                   <div
                     className={cn(
                       "mt-3 rounded-xl border-2 p-[14px] wide:px-[18px]",
@@ -947,7 +933,9 @@ export function BookingWizard({
                             <strong className="font-semibold">
                               Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben.
                             </strong>{" "}
-                            Bis dahin halten wir es {reservationValidityDays} Tage für euch zurück.
+                            {isSoldOut
+                              ? `Rückt ihr nach, halten wir es ${reservationValidityDays} Tage für euch zurück.`
+                              : `Bis dahin halten wir es ${reservationValidityDays} Tage für euch zurück.`}
                           </li>
                         </ul>
                         <div className="mt-4 grid gap-4 wide:grid-cols-2">
@@ -991,8 +979,8 @@ export function BookingWizard({
                 )}
                 <div className="mt-3 rounded-lg bg-sage p-[13px] text-[15px] leading-[1.55]">
                   <strong className="font-semibold">Mithelfen:</strong> Die Freizeit lebt davon, dass alle
-                  mit anpacken. Wählt bei jedem Gast ab {HELP_MIN_AGE} Jahren{" "}
-                  {isSoldOut ? "die Bereiche" : `mindestens ${HELP_MIN_COUNT} Bereiche`}, in denen er oder sie
+                  mit anpacken. Wählt bei jedem Gast ab {HELP_MIN_AGE} Jahren mindestens{" "}
+                  {HELP_MIN_COUNT} Bereiche, in denen er oder sie
                   mithelfen kann, oder „Egal, teilt mich ein“. So kann das Freizeitteam am Ende
                   gut einteilen. Die Auswahl erscheint, sobald das Geburtsdatum eingetragen ist.
                 </div>
@@ -1123,7 +1111,7 @@ export function BookingWizard({
                                 max={eventStartDate}
                                 value={guest.birth_date ?? ""}
                                 onChange={(e) => updateGuestBirthDate(index, e.target.value)}
-                                required={!isSoldOut}
+                                required
                                 disabled={index === 0 && contactIsGuest}
                               />
                             </span>
@@ -1148,26 +1136,21 @@ export function BookingWizard({
                           {canHelp(guest) && (
                             <fieldset className="wide:col-span-2" data-help-index={index}>
                               <legend className="field-label mb-2">
-                                Wo kann {guest.first_name.trim() || `Gast ${index + 1}`} mithelfen?
-                                {!isSoldOut && " *"}
-                                {!isSoldOut && (
-                                  <span data-help-required="" className="ml-2 text-[13px] font-normal text-muted-foreground">
-                                    Pflichtangabe ab {HELP_MIN_AGE} Jahren,
-                                  </span>
-                                )}
-                                {!isSoldOut && (
-                                  <span
-                                    data-help-count=""
-                                    className={cn(
-                                      "ml-1 text-[13px] font-normal",
-                                      helpChoiceComplete(guest.help_areas) ? "text-[#17633c]" : "text-muted-foreground"
-                                    )}
-                                  >
-                                    {helpChoiceComplete(guest.help_areas)
-                                      ? "Auswahl reicht aus"
-                                      : `mindestens ${HELP_MIN_COUNT} wählen, ${(guest.help_areas ?? []).length} gewählt`}
-                                  </span>
-                                )}
+                                Wo kann {guest.first_name.trim() || `Gast ${index + 1}`} mithelfen? *
+                                <span data-help-required="" className="ml-2 text-[13px] font-normal text-muted-foreground">
+                                  Pflichtangabe ab {HELP_MIN_AGE} Jahren,
+                                </span>
+                                <span
+                                  data-help-count=""
+                                  className={cn(
+                                    "ml-1 text-[13px] font-normal",
+                                    helpChoiceComplete(guest.help_areas) ? "text-[#17633c]" : "text-muted-foreground"
+                                  )}
+                                >
+                                  {helpChoiceComplete(guest.help_areas)
+                                    ? "Auswahl reicht aus"
+                                    : `mindestens ${HELP_MIN_COUNT} wählen, ${(guest.help_areas ?? []).length} gewählt`}
+                                </span>
                               </legend>
                               <div className="flex flex-wrap gap-2">
                                 {HELP_AREAS.map((area) => {
@@ -1208,7 +1191,7 @@ export function BookingWizard({
                   </button>
                 )}
 
-                {!isSoldOut && guests.length <= range.min && (
+                {guests.length <= range.min && (
                   <div className="mt-4 rounded-lg border border-border bg-card p-4 text-[15px] leading-[1.55]" data-smaller-hint="">
                     <p>
                       <strong className="font-semibold">Ihr seid weniger als {range.min} Personen?</strong>{" "}
@@ -1248,7 +1231,7 @@ export function BookingWizard({
                   </div>
                 )}
 
-                {!isSoldOut && rates.maxExtraBeds > 0 && (
+                {rates.maxExtraBeds > 0 && (
                   <div className="mt-5 rounded-lg bg-sage p-4">
                     <label htmlFor="extra_beds" className="field-label">
                       Zustellbetten
@@ -1321,7 +1304,7 @@ export function BookingWizard({
                     Kontakt: {contact.first_name} {contact.last_name}, {contact.email}
                     {contact.phone && <>, {contact.phone}</>}
                   </li>
-                  {!isSoldOut && !isSplit && <li>Hauspreis und Kurtaxe werden zusammen überwiesen.</li>}
+                  {!isSplit && <li>Hauspreis und Kurtaxe werden zusammen überwiesen.</li>}
                   {isSplit &&
                     shares &&
                     ([1, 2] as const).map((payer) => (
@@ -1355,54 +1338,58 @@ export function BookingWizard({
                   </div>
                 )}
 
-                {!isSoldOut && (
-                  <>
-                    <fieldset className="my-[14px] space-y-[11px]" data-consents="">
-                      <legend className="sr-only">Zustimmungen</legend>
-                      <p className="text-[15px] font-semibold">
-                        Bitte lest die drei Texte kurz durch. Tippt auf ein Kästchen, dann öffnet
-                        sich der Text und ihr könnt zustimmen.
-                      </p>
-                      <ConsentField
-                        name="teilnahmebedingungen"
-                        title="Teilnahmebedingungen"
-                        checked={termsAccepted}
-                        onCheckedChange={setTermsAccepted}
-                        after="."
-                      >
-                        <RulesContent reservationValidityDays={reservationValidityDays} />
-                      </ConsentField>
-                      <ConsentField
-                        name="grundsaetze"
-                        title="Grundsätze der Gemeindefreizeit"
-                        checked={principlesAccepted}
-                        onCheckedChange={setPrinciplesAccepted}
-                        after=" und verpflichte mich, sie während der Freizeit einzuhalten."
-                        summary="Ich verpflichte mich, die Grundsätze während der Freizeit einzuhalten."
-                      >
-                        <PrinciplesContent />
-                      </ConsentField>
-                      <ConsentField
-                        name="datenschutz"
-                        title="Datenschutzhinweise"
-                        checked={privacyAccepted}
-                        onCheckedChange={setPrivacyAccepted}
-                        after=" und bin einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie dort beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde."
-                        summary="Ich bin auch einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie hier beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde."
-                      >
-                        <PrivacyContent
-                          contactEmail={contactEmail}
-                          reservationValidityDays={reservationValidityDays}
-                        />
-                      </ConsentField>
-                    </fieldset>
-                  </>
+                {isSoldOut && (
+                  <div className="my-[18px] rounded-lg bg-sage p-[14px] text-[14px] leading-relaxed">
+                    Wird eine Unterkunft frei, rückt ihr der Reihe nach automatisch nach. Wir reservieren sie
+                    dann für euch und schicken euch die Zahlungsdaten per E-Mail. Deshalb brauchen wir eure
+                    Zustimmung schon jetzt.
+                  </div>
                 )}
+
+                <fieldset className="my-[14px] space-y-[11px]" data-consents="">
+                  <legend className="sr-only">Zustimmungen</legend>
+                  <p className="text-[15px] font-semibold">
+                    Bitte lest die drei Texte kurz durch. Tippt auf ein Kästchen, dann öffnet
+                    sich der Text und ihr könnt zustimmen.
+                  </p>
+                  <ConsentField
+                    name="teilnahmebedingungen"
+                    title="Teilnahmebedingungen"
+                    checked={termsAccepted}
+                    onCheckedChange={setTermsAccepted}
+                    after="."
+                  >
+                    <RulesContent reservationValidityDays={reservationValidityDays} />
+                  </ConsentField>
+                  <ConsentField
+                    name="grundsaetze"
+                    title="Grundsätze der Gemeindefreizeit"
+                    checked={principlesAccepted}
+                    onCheckedChange={setPrinciplesAccepted}
+                    after=" und verpflichte mich, sie während der Freizeit einzuhalten."
+                    summary="Ich verpflichte mich, die Grundsätze während der Freizeit einzuhalten."
+                  >
+                    <PrinciplesContent />
+                  </ConsentField>
+                  <ConsentField
+                    name="datenschutz"
+                    title="Datenschutzhinweise"
+                    checked={privacyAccepted}
+                    onCheckedChange={setPrivacyAccepted}
+                    after=" und bin einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie dort beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde."
+                    summary="Ich bin auch einverstanden, dass bei der Freizeit Fotos und Videos gemacht und wie hier beschrieben gezeigt werden. Das gilt für alle Personen, die ich anmelde."
+                  >
+                    <PrivacyContent
+                      contactEmail={contactEmail}
+                      reservationValidityDays={reservationValidityDays}
+                    />
+                  </ConsentField>
+                </fieldset>
 
                 <button
                   type="button"
                   className="btn-primary mt-2 w-full"
-                  disabled={isPending || (!isSoldOut && !rulesAccepted)}
+                  disabled={isPending || !rulesAccepted}
                   onClick={submit}
                 >
                   {isPending ? (

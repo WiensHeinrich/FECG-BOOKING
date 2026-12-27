@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { z } from "zod/v4";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { sendEmail } from "@/lib/email/send";
@@ -9,38 +9,21 @@ import { waitlistConfirmationEmail, adminNewWaitlistEmail } from "@/lib/email/te
 import { ADMIN_EMAIL } from "@/lib/email/resend";
 import type { GuestEmailData } from "@/lib/email/templates";
 import { dbMessage } from "@/lib/utils/db-messages";
+import { bookingFormSchema, type BookingFormInput } from "@/lib/validations/booking";
+import type { WaitlistRequest } from "@/lib/waitlist";
 
-const guestSchema = z.object({
-  first_name: z.string().min(1),
-  last_name: z.string().min(1),
-  birth_date: z.string().optional(),
-  is_child: z.boolean().default(false),
-  gender: z.enum(["maennlich", "weiblich"]).optional(),
-  dietary_notes: z.string().optional(),
-  help_areas: z.array(z.string().max(40)).max(20).optional(),
-  sort_order: z.number().default(0),
+// Die Warteliste verlangt dieselben Angaben wie eine Reservierung, damit die Familie automatisch
+// nachrücken kann. Nur ein Wunschhaus gibt es nicht, vergeben wird das Haus, das frei wird.
+const waitlistSchema = bookingFormSchema.refine((data) => data.guests.every((g) => g.birth_date), {
+  message: "Bitte tragt bei allen Gästen das Geburtsdatum ein",
+  path: ["guests"],
 });
 
-const waitlistSchema = z.object({
-  event_id: z.string().uuid(),
-  house_type_id: z.string().uuid(),
-  contact_first_name: z.string().min(1),
-  contact_last_name: z.string().min(1),
-  contact_email: z.email(),
-  contact_phone: z.string().trim().min(5).max(50),
-  contact_gender: z.enum(["maennlich", "weiblich"]).optional(),
-  guest_count: z.number().min(1).max(50),
-  guests: z.array(guestSchema).optional(),
-});
-
-export type WaitlistFormData = z.infer<typeof waitlistSchema>;
-
-export async function joinWaitlist(formData: WaitlistFormData) {
+export async function joinWaitlist(formData: BookingFormInput) {
   const parsed = waitlistSchema.safeParse(formData);
 
   if (!parsed.success) {
-    const phoneMissing = parsed.error.issues.some((i) => i.path[0] === "contact_phone");
-    return { error: phoneMissing ? "Bitte gebt eine Telefonnummer an." : "Ungültige Eingaben." };
+    return { error: `Bitte überprüft eure Eingaben: ${parsed.error.issues[0].message}` };
   }
 
   if (
@@ -54,6 +37,15 @@ export async function joinWaitlist(formData: WaitlistFormData) {
   const data = parsed.data;
   const supabase = await createClient();
 
+  // Für diese Angaben hat die Warteliste keine eigenen Spalten, sie stehen beim ersten Gast
+  const request: WaitlistRequest = {
+    rules_accepted_at: new Date().toISOString(),
+    extra_beds: data.extra_beds,
+    contact_birth_date: data.contact_birth_date || null,
+    contact_dietary_notes: data.contact_dietary_notes?.trim() || null,
+    second_payer: data.second_payer ?? null,
+  };
+
   const { data: result, error } = await supabase.rpc("join_public_waitlist", {
     p_event_id: data.event_id,
     p_house_type_id: data.house_type_id,
@@ -61,9 +53,9 @@ export async function joinWaitlist(formData: WaitlistFormData) {
     p_contact_last_name: data.contact_last_name,
     p_contact_email: data.contact_email,
     p_contact_phone: data.contact_phone ?? null,
-    p_guest_count: data.guest_count,
+    p_guest_count: data.guests.length,
     p_contact_gender: data.contact_gender ?? null,
-    p_guests: data.guests ?? [],
+    p_guests: data.guests.map((g, i) => (i === 0 ? { ...g, request } : g)),
   });
 
   if (error) {
@@ -71,6 +63,8 @@ export async function joinWaitlist(formData: WaitlistFormData) {
   }
 
   if (result?.error || !result?.position) {
+    // Inzwischen ist wieder ein Haus frei: Die Seite lädt neu und bietet die normale Buchung an
+    if (result?.error?.includes("freie Unterkünfte")) revalidatePath("/", "layout");
     return { error: dbMessage(result?.error) || "Warteliste-Eintrag fehlgeschlagen." };
   }
 
@@ -84,13 +78,14 @@ export async function joinWaitlist(formData: WaitlistFormData) {
   const houseTypeName = houseType?.name || "Unterkunft";
 
   // Gästedaten für E-Mail aufbereiten
-  const emailGuests: GuestEmailData[] = (data.guests || []).map((g) => ({
+  const emailGuests: GuestEmailData[] = data.guests.map((g) => ({
     first_name: g.first_name,
     last_name: g.last_name,
     birth_date: g.birth_date || null,
     is_child: g.is_child,
     gender: g.gender || null,
     dietary_notes: g.dietary_notes || null,
+    help_areas: g.help_areas,
   }));
 
   // 1. Bestätigungs-E-Mail an den Gast
@@ -111,7 +106,7 @@ export async function joinWaitlist(formData: WaitlistFormData) {
     contactGender: data.contact_gender ?? null,
     houseTypeName,
     position: result.position,
-    guestCount: data.guest_count,
+    guestCount: data.guests.length,
     guests: emailGuests,
   });
 

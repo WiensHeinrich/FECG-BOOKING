@@ -30,8 +30,8 @@ export default async function WaitelistePage({
             <p className="text-base text-muted-foreground">
               Euer Eintrag wurde gespeichert
               {position ? ` und auf Position ${position} einsortiert` : ""}.
-              Sobald eine passende Unterkunft frei wird, meldet sich das
-              Freizeitteam bei euch.
+              Wird eine Unterkunft frei, rückt ihr der Reihe nach automatisch nach
+              und bekommt eine E-Mail mit den Zahlungsdaten.
             </p>
           </CardContent>
         </Card>
