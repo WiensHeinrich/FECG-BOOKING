@@ -207,7 +207,7 @@ function splitNote(own: ShareEmailData, other: ShareEmailData) {
           ${row(`Euer Anteil (${esc(own.name)})`, formatEuro(own.amount))}
           ${row(`Anteil ${esc(other.name)}`, formatEuro(other.amount))}
         </table>
-        <p style="margin: 12px 0 0;">Wir halten das Haus für euch zurück. <strong>Fest gebucht ist es erst, wenn beide Familien bezahlt haben.</strong></p>
+        <p style="margin: 12px 0 0;">Das Haus ist für euch reserviert. <strong>Fest gebucht ist es erst, wenn beide Familien bezahlt haben.</strong></p>
       `);
 }
 
@@ -471,7 +471,7 @@ export function shareReceivedEmail(data: {
       ${hello(greeting(data.firstName, data.contactGender))}
       <p>Euer Anteil von <strong>${formatEuro(data.amount)}</strong> ist eingegangen. Vielen Dank!</p>
       ${highlight(`
-        <p style="margin: 0;">Der Anteil von <strong>${esc(data.otherName)}</strong> fehlt noch. Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben. Bis zum <strong>${expiryDate}</strong> halten wir es für euch zurück.</p>
+        <p style="margin: 0;">Der Anteil von <strong>${esc(data.otherName)}</strong> fehlt noch. Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben. Bis zum <strong>${expiryDate}</strong> bleibt es für euch reserviert.</p>
       `)}
       <p>Sobald beide Zahlungen da sind, bekommt ihr eine E-Mail mit der festen Buchung.</p>
     `),

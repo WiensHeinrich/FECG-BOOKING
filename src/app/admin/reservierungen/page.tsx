@@ -8,17 +8,38 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency, formatDate } from "@/lib/utils/format";
+import { formatCurrency, formatDate, houseLabel } from "@/lib/utils/format";
 import Link from "next/link";
 import { Printer } from "lucide-react";
 import { DeleteReservationButton } from "@/components/admin/delete-reservation-button";
 import { ClickableRow } from "@/components/admin/clickable-row";
+
+type Entry = Awaited<ReturnType<typeof getReservations>>[number];
+
+const isActive = (r: Entry) => r.status === "reserviert" || r.status === "bestaetigt";
 
 export default async function ReservierungenPage() {
   const event = await getActiveEventAdmin();
   if (!event) return <p>Kein aktives Event.</p>;
 
   const reservations = await getReservations(event.id);
+
+  // Ein Abschnitt je Unterkunftsart, Reihenfolge wie auf der Seite
+  const groups = new Map<string, { type: Entry["house"]["house_type"]; entries: Entry[] }>();
+  for (const r of reservations) {
+    const type = r.house.house_type;
+    const group = groups.get(type.id) ?? { type, entries: [] };
+    group.entries.push(r);
+    groups.set(type.id, group);
+  }
+  const sorted = [...groups.values()].sort((a, b) => a.type.sort_order - b.type.sort_order);
+  for (const group of sorted) {
+    // Nach Hausnummer, stornierte und abgelaufene ans Ende
+    group.entries.sort(
+      (a, b) =>
+        Number(isActive(b)) - Number(isActive(a)) || a.house.house_number - b.house.house_number
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -39,79 +60,89 @@ export default async function ReservierungenPage() {
       {reservations.length === 0 ? (
         <p className="text-muted-foreground">Noch keine Reservierungen.</p>
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Unterkunft</TableHead>
-                <TableHead>Gäste</TableHead>
-                <TableHead>Betrag</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Zahlung</TableHead>
-                <TableHead>Ablauf</TableHead>
-                <TableHead></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {reservations.map((r) => (
-                <ClickableRow key={r.id} href={`/admin/reservierungen/${r.id}`}>
-                  <TableCell>
-                    <Link
-                      href={`/admin/reservierungen/${r.id}`}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {r.contact_first_name} {r.contact_last_name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {r.contact_email}
-                    </p>
-                    {r.shares[1] && (
-                      <p className="text-xs text-muted-foreground">
-                        teilt und zahlt getrennt mit {r.shares[1].first_name} {r.shares[1].last_name}
-                      </p>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-sm">
-                      {r.house.house_type.name}
-                    </span>
-                    <p className="text-xs text-muted-foreground">
-                      Haus {r.house.house_number}
-                    </p>
-                  </TableCell>
-                  <TableCell>{r.guests.length}</TableCell>
-                  <TableCell className="font-medium">
-                    {formatCurrency(r.total_price)}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={r.status} />
-                  </TableCell>
-                  <TableCell>
-                    {r.shares.length > 0 && r.shares.some((s) => !s.paid_at) ? (
-                      <Badge variant="outline">
-                        {r.shares.filter((s) => s.paid_at).length} von {r.shares.length} bezahlt
-                      </Badge>
-                    ) : (
-                      <PaymentBadge status={r.payment_status} />
-                    )}
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {r.status === "reserviert"
-                      ? formatDate(r.expires_at)
-                      : "–"}
-                  </TableCell>
-                  <TableCell data-no-row-click="">
-                    <DeleteReservationButton
-                      reservationId={r.id}
-                      name={`${r.contact_first_name} ${r.contact_last_name}`}
-                    />
-                  </TableCell>
-                </ClickableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        sorted.map(({ type, entries }) => {
+          const taken = entries.filter(isActive).length;
+          return (
+            <section key={type.id} className="space-y-3" data-reservation-type={type.name}>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="mr-1 text-lg font-semibold">{type.name}</h2>
+                <Badge variant="secondary">
+                  {taken} von {type.total_quantity} vergeben
+                </Badge>
+              </div>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead className="w-32">Haus</TableHead>
+                      <TableHead className="w-16">Gäste</TableHead>
+                      <TableHead className="w-24">Betrag</TableHead>
+                      <TableHead className="w-28">Status</TableHead>
+                      <TableHead className="w-36">Zahlung</TableHead>
+                      <TableHead className="w-36">Ablauf</TableHead>
+                      <TableHead className="w-12"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {entries.map((r) => (
+                      <ClickableRow
+                        key={r.id}
+                        href={`/admin/reservierungen/${r.id}`}
+                        className={isActive(r) ? undefined : "text-muted-foreground"}
+                      >
+                        <TableCell>
+                          <Link
+                            href={`/admin/reservierungen/${r.id}`}
+                            className="font-medium text-primary hover:underline"
+                          >
+                            {r.contact_first_name} {r.contact_last_name}
+                          </Link>
+                          <p className="text-xs text-muted-foreground">
+                            {r.contact_email}
+                          </p>
+                          {r.shares[1] && (
+                            <p className="text-xs text-muted-foreground">
+                              teilt und zahlt getrennt mit {r.shares[1].first_name} {r.shares[1].last_name}
+                            </p>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm">{houseLabel(r.house)}</TableCell>
+                        <TableCell>{r.guests.length}</TableCell>
+                        <TableCell className="font-medium">
+                          {formatCurrency(r.total_price)}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={r.status} />
+                        </TableCell>
+                        <TableCell>
+                          {r.shares.length > 0 && r.shares.some((s) => !s.paid_at) ? (
+                            <Badge variant="outline">
+                              {r.shares.filter((s) => s.paid_at).length} von {r.shares.length} bezahlt
+                            </Badge>
+                          ) : (
+                            <PaymentBadge status={r.payment_status} />
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {r.status === "reserviert"
+                            ? formatDate(r.expires_at)
+                            : "–"}
+                        </TableCell>
+                        <TableCell data-no-row-click="">
+                          <DeleteReservationButton
+                            reservationId={r.id}
+                            name={`${r.contact_first_name} ${r.contact_last_name}`}
+                          />
+                        </TableCell>
+                      </ClickableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </section>
+          );
+        })
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { requireAdminAccess } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { houseLabel } from "@/lib/utils/format";
 import { sendEmail } from "@/lib/email/send";
 import {
   bookingConfirmedEmail,
@@ -39,17 +40,17 @@ export async function confirmPayment(reservationId: string) {
   // Bestätigungs-E-Mail senden
   const { data: reservation } = await supabase
     .from("reservations")
-    .select("contact_first_name, contact_email, contact_gender, total_price, house:houses!inner(house_number, house_type:house_types!inner(name))")
+    .select("contact_first_name, contact_email, contact_gender, total_price, house:houses!inner(house_number, label, house_type:house_types!inner(name))")
     .eq("id", reservationId)
     .single();
 
   if (reservation) {
-    const ht = reservation.house as unknown as { house_number: number; house_type: { name: string } };
+    const ht = reservation.house as unknown as { house_number: number; label: string | null; house_type: { name: string } };
     const email = bookingConfirmedEmail({
       firstName: reservation.contact_first_name,
       contactGender: reservation.contact_gender ?? null,
       houseTypeName: ht.house_type.name,
-      houseLabel: `Haus ${ht.house_number}`,
+      houseLabel: houseLabel(ht),
       totalPrice: reservation.total_price,
     });
     after(() => sendEmail({ to: reservation.contact_email, ...email }));
@@ -71,7 +72,7 @@ export async function confirmSharePayment(reservationId: string, payer: Payer) {
 
   const { data: reservation } = await supabase
     .from("reservations")
-    .select("status, expires_at, contact_gender, house:houses!inner(house_number, house_type:house_types!inner(name))")
+    .select("status, expires_at, contact_gender, house:houses!inner(house_number, label, house_type:house_types!inner(name))")
     .eq("id", reservationId)
     .single();
 
@@ -115,7 +116,7 @@ export async function confirmSharePayment(reservationId: string, payer: Payer) {
     }
   }
 
-  const ht = reservation.house as unknown as { house_number: number; house_type: { name: string } };
+  const ht = reservation.house as unknown as { house_number: number; label: string | null; house_type: { name: string } };
   const genderOf = (p: Payer) => (p === 1 ? (reservation.contact_gender ?? null) : null);
 
   after(async () => {
@@ -125,7 +126,7 @@ export async function confirmSharePayment(reservationId: string, payer: Payer) {
           firstName: s.first_name,
           contactGender: genderOf(s.payer),
           houseTypeName: ht.house_type.name,
-          houseLabel: `Haus ${ht.house_number}`,
+          houseLabel: houseLabel(ht),
           totalPrice: s.amount,
           split: true,
         });

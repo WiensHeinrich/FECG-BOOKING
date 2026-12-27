@@ -934,8 +934,8 @@ export function BookingWizard({
                               Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben.
                             </strong>{" "}
                             {isSoldOut
-                              ? `Rückt ihr nach, halten wir es ${reservationValidityDays} Tage für euch zurück.`
-                              : `Bis dahin halten wir es ${reservationValidityDays} Tage für euch zurück.`}
+                              ? `Zahlen müsst ihr erst, wenn ihr nachrückt. Dann ist das Haus für euch reserviert und beide Familien haben ${reservationValidityDays} Tage Zeit zum Überweisen.`
+                              : `Nach dem Absenden ist es für euch reserviert und beide Familien haben ${reservationValidityDays} Tage Zeit zum Überweisen.`}
                           </li>
                         </ul>
                         <div className="mt-4 grid gap-4 wide:grid-cols-2">

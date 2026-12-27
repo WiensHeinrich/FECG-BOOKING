@@ -1,6 +1,11 @@
 import { format, formatDistanceToNow } from "date-fns";
 import { de } from "date-fns/locale";
 
+/** Bezeichnung des Hauses, z. B. "Haus 16", "Gästehaus G11" oder "Villa III" */
+export function houseLabel(house: { house_number: number; label?: string | null }): string {
+  return house.label || `Haus ${house.house_number}`;
+}
+
 export function formatDate(date: string | Date): string {
   return format(new Date(date), "dd. MMMM yyyy", { locale: de });
 }

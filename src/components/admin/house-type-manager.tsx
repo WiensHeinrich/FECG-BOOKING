@@ -21,6 +21,7 @@ import {
   addHouse,
   removeHouse,
 } from "@/lib/actions/house-types";
+import { houseLabel } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import {
@@ -274,7 +275,7 @@ function HouseTypeCard({
                 }`}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">Haus {house.house_number}</p>
+                <p className="text-sm font-medium">{houseLabel(house)}</p>
                 {house.reservation ? (
                   <p className="truncate text-xs text-muted-foreground">
                     {house.reservation.contact_first_name}{" "}

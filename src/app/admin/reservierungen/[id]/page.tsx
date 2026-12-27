@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils/format";
+import { formatCurrency, formatDate, formatDateTime, houseLabel } from "@/lib/utils/format";
 import { SharePayments } from "@/components/admin/share-payments";
 import { ReservationActions } from "@/components/admin/reservation-actions";
 
@@ -65,7 +65,7 @@ export default async function ReservationDetailPage({
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row label="Typ" value={r.house.house_type.name} />
-            <Row label="Haus" value={`Nr. ${r.house.house_number}`} />
+            <Row label="Haus" value={houseLabel(r.house)} />
             <Row label="Max. Gäste" value={String(r.house.house_type.max_guests)} />
           </CardContent>
         </Card>

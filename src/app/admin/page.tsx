@@ -13,7 +13,7 @@ import {
   AlertTriangle,
   CheckCircle,
 } from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/utils/format";
+import { formatCurrency, formatDate, houseLabel } from "@/lib/utils/format";
 import Link from "next/link";
 
 export default async function AdminDashboard() {
@@ -147,8 +147,7 @@ export default async function AdminDashboard() {
                         {r.contact_first_name} {r.contact_last_name}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {r.house.house_type.name} &middot; Haus{" "}
-                        {r.house.house_number} &middot;{" "}
+                        {r.house.house_type.name} &middot; {houseLabel(r.house)} &middot;{" "}
                         {r.guests.length} Gäste
                       </p>
                     </div>

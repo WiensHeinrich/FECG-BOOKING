@@ -156,7 +156,7 @@ export default async function BestaetigungPage({ searchParams }: Props) {
               <h1 className="page-title mt-4">Reservierung erfolgreich!</h1>
               <p className="mt-2 text-muted-foreground">
                 {isSplit
-                  ? "Wir halten das Haus für euch zurück. Bitte überweist beide Anteile bis spätestens zum angegebenen Datum. Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben."
+                  ? "Das Haus ist für euch reserviert. Bitte überweist beide Anteile bis spätestens zum angegebenen Datum. Fest gebucht ist das Haus erst, wenn beide Familien bezahlt haben."
                   : "Eure Reservierung wurde erstellt. Bitte überweist den Gesamtbetrag aus Hauspreis und Kurtaxe bis spätestens zum angegebenen Datum."}
               </p>
               <p className="mx-auto mt-3 max-w-[52ch] rounded-lg bg-sage px-4 py-3 text-[15px] leading-[1.55]">
