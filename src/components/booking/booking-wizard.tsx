@@ -123,6 +123,8 @@ export function BookingWizard({
   // Getrennt zahlen: Familie 1 ist die Kontaktperson, für Familie 2 brauchen wir Name und E-Mail
   const [splitChecked, setSplitChecked] = useState(false);
   const [second, setSecond] = useState({ first_name: "", last_name: "", email: "" });
+  // Zuletzt eingetragene Nachnamen beider Familien, damit die Gäste beim Ändern mitziehen
+  const lastFamilyNames = useRef<Record<1 | 2, string>>({ 1: "", 2: "" });
   // Drei getrennte Zustimmungen. Gespeichert wird wie bisher ein gemeinsamer Zeitpunkt (rules_accepted_at).
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [principlesAccepted, setPrinciplesAccepted] = useState(false);
@@ -299,8 +301,41 @@ export function BookingWizard({
     setGuests((prev) => prev.map((g, i) => (i === index ? { ...g, [field]: value } : g)));
   }
 
+  /**
+   * Gast einer Familie zuordnen und deren Nachnamen eintragen. Ein von Hand eingetragener
+   * anderer Name bleibt stehen, nur der Name der anderen Familie wird ausgetauscht.
+   */
+  function assignFamily(g: GuestData, payer: 1 | 2): GuestData {
+    const own = (payer === 1 ? contact : second).last_name.trim();
+    const other = (payer === 1 ? second : contact).last_name.trim();
+    const current = g.last_name.trim();
+    return { ...g, payer, last_name: !current || current === other ? own : g.last_name };
+  }
+
   function updateGuestPayer(index: number, payer: 1 | 2) {
-    setGuests((prev) => prev.map((g, i) => (i === index ? { ...g, payer } : g)));
+    setGuests((prev) => prev.map((g, i) => (i === index ? assignFamily(g, payer) : g)));
+  }
+
+  /** Nachname einer Familie geändert: Gäste mit diesem Namen ziehen mit */
+  function updateFamilyName(payer: 1 | 2, value: string) {
+    if (payer === 1) setContact((c) => ({ ...c, last_name: value }));
+    else setSecond((s) => ({ ...s, last_name: value }));
+    const next = value.trim();
+    // Feld kurz leer: Die Gäste behalten den alten Namen, bis ein neuer eingetragen wird
+    if (!next) return;
+    const before = lastFamilyNames.current[payer];
+    lastFamilyNames.current[payer] = next;
+    setGuests((prev) =>
+      prev.map((g, i) => {
+        if (i < firstOtherGuest) return g;
+        const current = g.last_name.trim();
+        const assigned = isSplit && g.payer === payer;
+        const follows = current
+          ? current === before && (assigned || (payer === 1 && !(isSplit && g.payer)))
+          : assigned;
+        return follows ? { ...g, last_name: next } : g;
+      })
+    );
   }
 
   function updateGuestBirthDate(index: number, value: string) {
@@ -338,17 +373,25 @@ export function BookingWizard({
   const familyName = contact.last_name.trim();
   const firstOtherGuest = contactIsGuest ? 1 : 0;
   const guestsWithoutLastName = guests.filter(
-    (g, i) => i >= firstOtherGuest && !g.last_name.trim() && !(isSplit && g.payer === 2)
+    (g, i) => i >= firstOtherGuest && !g.last_name.trim()
   ).length;
 
   function applyFamilyName() {
     if (!familyName) return;
     setGuests((prev) =>
       prev.map((g, i) =>
-        i >= firstOtherGuest && !g.last_name.trim() && !(isSplit && g.payer === 2)
-          ? { ...g, last_name: familyName }
-          : g
+        i >= firstOtherGuest && !g.last_name.trim() ? { ...g, last_name: familyName } : g
       )
+    );
+  }
+
+  // Getrennt zahlen: alle noch nicht zugeordneten Gäste auf einmal einer Familie zuordnen
+  const guestsWithoutFamily = guests.filter((g, i) => i >= firstOtherGuest && !g.payer).length;
+  const namedFamilies = ([1, 2] as const).filter((p) => (p === 1 ? contact : second).last_name.trim());
+
+  function assignRemaining(payer: 1 | 2) {
+    setGuests((prev) =>
+      prev.map((g, i) => (i >= firstOtherGuest && !g.payer ? assignFamily(g, payer) : g))
     );
   }
 
@@ -823,7 +866,7 @@ export function BookingWizard({
                       className="field-input"
                       autoComplete="family-name"
                       value={contact.last_name}
-                      onChange={(e) => setContact((c) => ({ ...c, last_name: e.target.value }))}
+                      onChange={(e) => updateFamilyName(1, e.target.value)}
                       maxLength={100}
                       required
                     />
@@ -956,7 +999,7 @@ export function BookingWizard({
                               className="field-input"
                               autoComplete="off"
                               value={second.last_name}
-                              onChange={(e) => setSecond((s) => ({ ...s, last_name: e.target.value }))}
+                              onChange={(e) => updateFamilyName(2, e.target.value)}
                               maxLength={100}
                               required
                             />
@@ -984,7 +1027,44 @@ export function BookingWizard({
                   mithelfen kann, oder „Egal, teilt mich ein“. So kann das Freizeitteam am Ende
                   gut einteilen. Die Auswahl erscheint, sobald das Geburtsdatum eingetragen ist.
                 </div>
-                {familyName && guestsWithoutLastName > 0 && (
+                {isSplit && namedFamilies.length > 0 && guestsWithoutFamily > 0 && (
+                  <div
+                    className="mt-4 rounded-xl border-2 border-primary bg-[#e2f0f3] p-[14px] wide:px-[18px]"
+                    data-family-assign=""
+                  >
+                    <div className="flex items-start gap-[14px]">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <Users className="h-[21px] w-[21px]" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[17px] font-semibold leading-[1.35]">
+                          Wer gehört zu welcher Familie?
+                        </p>
+                        <p className="text-[15px] leading-[1.45] text-muted-foreground">
+                          Klickt unten bei jedem Gast die Familie an, der Nachname wird gleich
+                          eingetragen. Oder ordnet{" "}
+                          {guestsWithoutFamily === 1
+                            ? "den letzten Gast"
+                            : `alle ${guestsWithoutFamily} übrigen Gäste`}{" "}
+                          hier mit einem Klick zu:
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid gap-3 wide:grid-cols-2">
+                      {namedFamilies.map((payer) => (
+                        <button
+                          key={payer}
+                          type="button"
+                          className="btn-primary min-h-[44px] w-full cursor-pointer py-2 [overflow-wrap:anywhere]"
+                          onClick={() => assignRemaining(payer)}
+                        >
+                          {familyLabel(payer)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {!isSplit && familyName && guestsWithoutLastName > 0 && (
                   <button
                     type="button"
                     className="group mt-4 flex w-full cursor-pointer flex-wrap items-center gap-x-[14px] gap-y-3 rounded-xl border-2 border-primary bg-[#e2f0f3] p-[14px] text-left transition-colors hover:bg-[#d5e9ee] wide:flex-nowrap wide:px-[18px]"
