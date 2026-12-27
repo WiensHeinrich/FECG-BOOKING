@@ -463,7 +463,7 @@ export function SitePlan({
                       {houseTaken && (
                         <p className="mt-2 text-[14px] leading-[1.45]">
                           {soldOut
-                            ? "Alle Häuser dieser Art sind vergeben. Auf der Warteliste melden wir uns, sobald eines frei wird."
+                            ? "Alle Häuser dieser Art sind vergeben. Auf der Warteliste rückt ihr automatisch nach, sobald eines frei wird."
                             : `${spot.label} ist schon vergeben. Andere Häuser dieser Art sind noch frei.`}
                         </p>
                       )}
