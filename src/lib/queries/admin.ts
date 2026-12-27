@@ -189,7 +189,26 @@ export async function getWaitlist(eventId: string) {
     return [];
   }
 
-  return data as (WaitlistEntry & { house_type: { name: string } })[];
+  // Was aus der Reservierung der Nachgerückten geworden ist, zum Beispiel storniert
+  const convertedIds = data.map((w) => w.converted_reservation_id).filter(Boolean) as string[];
+  const statusById = new Map<string, Reservation["status"]>();
+  if (convertedIds.length > 0) {
+    const { data: converted, error: statusError } = await supabase
+      .from("reservations")
+      .select("id, status")
+      .in("id", convertedIds);
+    if (statusError) console.error("getWaitlist status error:", statusError);
+    for (const r of converted ?? []) statusById.set(r.id, r.status);
+  }
+
+  return data.map((w) => ({
+    ...w,
+    reservation_status: statusById.get(w.converted_reservation_id) ?? null,
+  })) as (WaitlistEntry & {
+    house_type: { name: string };
+    /** Status der Reservierung, die beim Nachrücken entstanden ist */
+    reservation_status: Reservation["status"] | null;
+  })[];
 }
 
 // Verfügbare Häuser pro Haustyp (für Warteliste-Anzeige)

@@ -65,6 +65,17 @@ export async function joinWaitlist(formData: BookingFormInput) {
   if (result?.error || !result?.position) {
     // Inzwischen ist wieder ein Haus frei: Die Seite lädt neu und bietet die normale Buchung an
     if (result?.error?.includes("freie Unterkünfte")) revalidatePath("/", "layout");
+    // Geprüft wird nur die Adresse der Kontaktperson, bei zwei Familien muss das erkennbar sein
+    if (result?.error?.includes("offener Wartelisteneintrag")) {
+      const { data: type } = await supabase
+        .from("house_types")
+        .select("name")
+        .eq("id", data.house_type_id)
+        .single();
+      return {
+        error: `Die E-Mail-Adresse der Kontaktperson (${data.contact_email}) steht schon auf der Warteliste für ${type?.name ?? "diese Unterkunft"}. Euer Platz dort bleibt bestehen. Für einen weiteren Eintrag tragt bitte bei der Kontaktperson eine andere E-Mail-Adresse ein.`,
+      };
+    }
     return { error: dbMessage(result?.error) || "Warteliste-Eintrag fehlgeschlagen." };
   }
 

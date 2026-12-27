@@ -15,7 +15,7 @@ import { formatDateRange } from "@/lib/utils/format";
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 /** Gast, wie er beim Eintrag auf die Warteliste gespeichert wurde */
-interface StoredGuest {
+export interface StoredGuest {
   first_name?: string;
   last_name?: string;
   birth_date?: string | null;

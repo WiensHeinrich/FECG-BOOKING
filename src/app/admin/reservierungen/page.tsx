@@ -2,17 +2,18 @@ import { getReservations, getActiveEventAdmin } from "@/lib/queries/admin";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency, formatDate, houseLabel } from "@/lib/utils/format";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { Printer } from "lucide-react";
 import { DeleteReservationButton } from "@/components/admin/delete-reservation-button";
 import { ClickableRow } from "@/components/admin/clickable-row";
+import { PeopleSummary } from "@/components/admin/people-summary";
 
 type Entry = Awaited<ReturnType<typeof getReservations>>[number];
 
@@ -34,10 +35,11 @@ export default async function ReservierungenPage() {
   }
   const sorted = [...groups.values()].sort((a, b) => a.type.sort_order - b.type.sort_order);
   for (const group of sorted) {
-    // Nach Hausnummer, stornierte und abgelaufene ans Ende
+    // Nach Hausnummer, beim selben Haus nach Zeitpunkt: erst die Stornierung, dann die neue Buchung
     group.entries.sort(
       (a, b) =>
-        Number(isActive(b)) - Number(isActive(a)) || a.house.house_number - b.house.house_number
+        a.house.house_number - b.house.house_number ||
+        Date.parse(a.created_at) - Date.parse(b.created_at)
     );
   }
 
@@ -84,12 +86,14 @@ export default async function ReservierungenPage() {
                       <TableHead className="w-12"></TableHead>
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
-                    {entries.map((r) => (
+                  {entries.map((r) => (
+                    <tbody key={r.id} className="group border-b last:border-b-0">
                       <ClickableRow
-                        key={r.id}
                         href={`/admin/reservierungen/${r.id}`}
-                        className={isActive(r) ? undefined : "text-muted-foreground"}
+                        className={cn(
+                          "border-b-0 hover:bg-transparent group-hover:bg-muted/50",
+                          !isActive(r) && "text-muted-foreground"
+                        )}
                       >
                         <TableCell>
                           <Link
@@ -101,11 +105,6 @@ export default async function ReservierungenPage() {
                           <p className="text-xs text-muted-foreground">
                             {r.contact_email}
                           </p>
-                          {r.shares[1] && (
-                            <p className="text-xs text-muted-foreground">
-                              teilt und zahlt getrennt mit {r.shares[1].first_name} {r.shares[1].last_name}
-                            </p>
-                          )}
                         </TableCell>
                         <TableCell className="text-sm">{houseLabel(r.house)}</TableCell>
                         <TableCell>{r.guests.length}</TableCell>
@@ -136,8 +135,24 @@ export default async function ReservierungenPage() {
                           />
                         </TableCell>
                       </ClickableRow>
-                    ))}
-                  </TableBody>
+                      <ClickableRow
+                        href={`/admin/reservierungen/${r.id}`}
+                        className={cn(
+                          "border-b-0 hover:bg-transparent group-hover:bg-muted/50",
+                          !isActive(r) && "text-muted-foreground"
+                        )}
+                      >
+                        <TableCell colSpan={8} className="pb-3 pt-0 whitespace-normal">
+                          <PeopleSummary
+                            people={[...r.guests].sort((a, b) => a.sort_order - b.sort_order)}
+                            contact={{ last_name: r.contact_last_name }}
+                            second={r.shares.find((s) => s.payer === 2) ?? null}
+                            eventStartDate={event.start_date}
+                          />
+                        </TableCell>
+                      </ClickableRow>
+                    </tbody>
+                  ))}
                 </Table>
               </div>
             </section>

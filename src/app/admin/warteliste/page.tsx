@@ -1,16 +1,17 @@
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { getWaitlist, getActiveEventAdmin, getAvailableHouseCountByType } from "@/lib/queries/admin";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/utils/format";
-import { readyForPromotion } from "@/lib/waitlist";
+import { readyForPromotion, type StoredGuest } from "@/lib/waitlist";
+import { PeopleSummary } from "@/components/admin/people-summary";
 import { WaitlistRemoveButton } from "@/components/admin/waitlist-remove-button";
 import { ConvertWaitlistButton } from "@/components/admin/convert-waitlist-button";
 
@@ -26,11 +27,17 @@ export default async function WaitlistPage() {
   ]);
 
   // Jede Unterkunftsart hat ihre eigene Warteliste
-  const groups = new Map<string, { name: string; waiting: Entry[]; done: Entry[] }>();
+  const groups = new Map<string, { name: string; entries: Entry[]; waiting: Entry[] }>();
   for (const entry of waitlist) {
-    const group = groups.get(entry.house_type_id) ?? { name: entry.house_type.name, waiting: [], done: [] };
-    (entry.status === "wartend" ? group.waiting : group.done).push(entry);
+    const group = groups.get(entry.house_type_id) ?? { name: entry.house_type.name, entries: [], waiting: [] };
+    group.entries.push(entry);
+    // Die Abfrage liefert die Wartenden schon in der Reihenfolge, in der sie nachrücken
+    if (entry.status === "wartend") group.waiting.push(entry);
     groups.set(entry.house_type_id, group);
+  }
+  // Angezeigt wird nach Zeitpunkt, wer schon nachgerückt ist, steht also oben
+  for (const group of groups.values()) {
+    group.entries.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   }
   const sorted = [...groups].sort(([, a], [, b]) => a.name.localeCompare(b.name, "de"));
 
@@ -67,14 +74,15 @@ export default async function WaitlistPage() {
                     <TableHead>Aktionen</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
-                  {group.waiting.map((w, i) => (
-                    <EntryRow key={w.id} entry={w} place={i + 1} free={free} />
-                  ))}
-                  {group.done.map((w) => (
-                    <EntryRow key={w.id} entry={w} place={null} free={free} />
-                  ))}
-                </TableBody>
+                {group.entries.map((w) => (
+                  <EntryRow
+                    key={w.id}
+                    entry={w}
+                    place={group.waiting.indexOf(w) + 1 || null}
+                    free={free}
+                    eventStartDate={event.start_date}
+                  />
+                ))}
               </Table>
             </div>
           </section>
@@ -84,39 +92,77 @@ export default async function WaitlistPage() {
   );
 }
 
-function EntryRow({ entry: w, place, free }: { entry: Entry; place: number | null; free: number }) {
+function EntryRow({
+  entry: w,
+  place,
+  free,
+  eventStartDate,
+}: {
+  entry: Entry;
+  place: number | null;
+  free: number;
+  eventStartDate: string;
+}) {
+  const people = Array.isArray(w.guests_json) ? (w.guests_json as StoredGuest[]) : [];
   const name = `${w.contact_first_name} ${w.contact_last_name}`;
   const waiting = w.status === "wartend";
+  // Nachgerückt, aber die Reservierung gibt es nicht mehr
+  const dropped =
+    w.status !== "umgewandelt"
+      ? null
+      : !w.converted_reservation_id
+        ? "geloescht"
+        : w.reservation_status === "storniert" || w.reservation_status === "abgelaufen"
+          ? w.reservation_status
+          : null;
+  const rowClass = cn(
+    "border-b-0 hover:bg-transparent group-hover:bg-muted/50",
+    !waiting && "text-muted-foreground"
+  );
   return (
-    <TableRow className={waiting ? undefined : "text-muted-foreground"}>
-      <TableCell className="font-medium">{place ?? "–"}</TableCell>
-      <TableCell>
-        <p className="font-medium">{name}</p>
-        <p className="text-xs text-muted-foreground">{w.contact_email}</p>
-        {w.contact_phone && <p className="text-xs text-muted-foreground">{w.contact_phone}</p>}
-      </TableCell>
-      <TableCell>{w.guest_count}</TableCell>
-      <TableCell>
-        <WaitlistStatusBadge status={w.status} />
-        {waiting && !readyForPromotion(w.guests_json) && (
-          <p className="mt-1 max-w-[230px] whitespace-normal text-xs text-muted-foreground">
-            Zustimmungen oder Geburtsdaten fehlen, rückt nur von Hand nach
-          </p>
-        )}
-      </TableCell>
-      <TableCell className="text-sm text-muted-foreground">{formatDateTime(w.created_at)}</TableCell>
-      <TableCell>
-        <div className="flex items-center gap-2">
-          {waiting && <ConvertWaitlistButton entryId={w.id} name={name} hasAvailableHouse={free > 0} />}
-          {w.converted_reservation_id && (
-            <Link href={`/admin/reservierungen/${w.converted_reservation_id}`} className="text-link text-sm">
-              Zur Reservierung
-            </Link>
+    <tbody className="group border-b last:border-b-0">
+      <TableRow className={rowClass}>
+        <TableCell className="font-medium">{place ?? "–"}</TableCell>
+        <TableCell>
+          <p className="font-medium">{name}</p>
+          <p className="text-xs text-muted-foreground">{w.contact_email}</p>
+          {w.contact_phone && <p className="text-xs text-muted-foreground">{w.contact_phone}</p>}
+        </TableCell>
+        <TableCell>{w.guest_count}</TableCell>
+        <TableCell>
+          <WaitlistStatusBadge status={dropped ?? w.status} />
+        {dropped && <p className="mt-1 text-xs text-muted-foreground">war nachgerückt</p>}
+          {waiting && !readyForPromotion(w.guests_json) && (
+            <p className="mt-1 max-w-[230px] whitespace-normal text-xs text-muted-foreground">
+              Zustimmungen oder Geburtsdaten fehlen, rückt nur von Hand nach
+            </p>
           )}
-          <WaitlistRemoveButton entryId={w.id} />
-        </div>
-      </TableCell>
-    </TableRow>
+        </TableCell>
+        <TableCell className="text-sm text-muted-foreground">{formatDateTime(w.created_at)}</TableCell>
+        <TableCell>
+          <div className="flex items-center gap-2">
+            {waiting && <ConvertWaitlistButton entryId={w.id} name={name} hasAvailableHouse={free > 0} />}
+            {w.converted_reservation_id && (
+              <Link href={`/admin/reservierungen/${w.converted_reservation_id}`} className="text-link text-sm">
+                Zur Reservierung
+              </Link>
+            )}
+            <WaitlistRemoveButton entryId={w.id} />
+          </div>
+        </TableCell>
+      </TableRow>
+      <TableRow className={rowClass}>
+        <TableCell />
+        <TableCell colSpan={5} className="pb-3 pt-0 whitespace-normal">
+          <PeopleSummary
+            people={people}
+            contact={{ last_name: w.contact_last_name }}
+            second={people[0]?.request?.second_payer ?? null}
+            eventStartDate={eventStartDate}
+          />
+        </TableCell>
+      </TableRow>
+    </tbody>
   );
 }
 
@@ -125,6 +171,8 @@ function WaitlistStatusBadge({ status }: { status: string }) {
     wartend: { label: "Wartend", variant: "outline" },
     benachrichtigt: { label: "Benachrichtigt", variant: "default" },
     abgelaufen: { label: "Abgelaufen", variant: "secondary" },
+    storniert: { label: "Storniert", variant: "destructive" },
+    geloescht: { label: "Reservierung gelöscht", variant: "secondary" },
     umgewandelt: { label: "Nachgerückt", variant: "default" },
   };
   const v = map[status] || { label: status, variant: "secondary" as const };
