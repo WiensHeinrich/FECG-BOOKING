@@ -1,10 +1,10 @@
+import { StatusBadge } from "@/components/admin/status-badge";
 import {
   getDashboardStats,
   getActiveEventAdmin,
   getReservations,
 } from "@/lib/queries/admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   CalendarCheck,
   Clock,
@@ -166,15 +166,4 @@ export default async function AdminDashboard() {
       </Card>
     </div>
   );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const variants: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-    reserviert: { label: "Reserviert", variant: "outline" },
-    bestaetigt: { label: "Bestätigt", variant: "default" },
-    storniert: { label: "Storniert", variant: "destructive" },
-    abgelaufen: { label: "Abgelaufen", variant: "secondary" },
-  };
-  const v = variants[status] || { label: status, variant: "secondary" as const };
-  return <Badge variant={v.variant} className="text-xs">{v.label}</Badge>;
 }

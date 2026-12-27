@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/admin/status-badge";
 import { helpAreaLabels } from "@/lib/config/help-areas";
 import { getReservation } from "@/lib/queries/admin";
 import { notFound } from "next/navigation";
@@ -175,17 +176,6 @@ function Row({ label, value }: { label: string; value: string }) {
       <span className="font-medium">{value}</span>
     </div>
   );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-    reserviert: { label: "Reserviert", variant: "outline" },
-    bestaetigt: { label: "Bestätigt", variant: "default" },
-    storniert: { label: "Storniert", variant: "destructive" },
-    abgelaufen: { label: "Abgelaufen", variant: "secondary" },
-  };
-  const v = map[status] || { label: status, variant: "secondary" as const };
-  return <Badge variant={v.variant}>{v.label}</Badge>;
 }
 
 function PaymentBadge({ status }: { status: string }) {
