@@ -111,7 +111,7 @@ export default function EinstellungenPage() {
             <p className="text-sm text-muted-foreground sm:col-span-2">
               Gespeichert: Reservieren ist möglich ab {formatDateTimeLong(event.registration_start)} bis{" "}
               {formatDateTimeLong(event.registration_end)}. Davor ist die Seite sichtbar, aber niemand kann
-              reservieren. Alle Uhrzeiten sind deutsche Zeit.
+              reservieren, und auf der Seite läuft ein Countdown bis zum Start. Alle Uhrzeiten sind deutsche Zeit.
             </p>
             <div className="space-y-2">
               <Label htmlFor="registration_start">Anmeldung ab (Datum und Uhrzeit)</Label>

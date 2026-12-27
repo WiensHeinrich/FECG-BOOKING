@@ -8,6 +8,7 @@ import { ratesFromEvent } from "@/lib/utils/pricing";
 import { formatDateTimeLong } from "@/lib/utils/format";
 import { siteConfig } from "@/lib/config/site";
 import { PageHead } from "@/components/site/section";
+import { Countdown } from "@/components/layout/countdown";
 
 export const metadata: Metadata = {
   title: "Anmeldung",
@@ -42,6 +43,12 @@ export default async function AnmeldungPage({ searchParams }: Props) {
               <p className="mt-3 text-muted-foreground">
                 Die Anmeldung startet am {formatDateTimeLong(event.registration_start)}. Schaut euch bis
                 dahin schon einmal die Häuser an und überlegt, wer mitkommt.
+              </p>
+              <div className="mt-7 flex justify-center">
+                <Countdown startsAt={event.registration_start} size="large" />
+              </div>
+              <p className="text-small mt-3">
+                Ihr könnt die Seite offen lassen, die Anmeldung öffnet sich von selbst.
               </p>
               <Link href="/unterkuenfte" className="btn-primary mt-6">
                 Unterkünfte ansehen
