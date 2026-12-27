@@ -1,17 +1,22 @@
 /**
  * Bereiche, in denen Gäste bei der Freizeit mithelfen können.
- * Die Schlüssel stehen so in der Datenbank (guests.help_areas, Migration 016).
+ * Die Schlüssel stehen so in der Datenbank (guests.help_areas). Neue Bereiche müssen auch in die
+ * Buchungsfunktion create_public_reservation (zuletzt Migration 019), sonst werden sie dort verworfen.
  */
 export const HELP_AREAS = [
   { key: "kueche", label: "Küche" },
   { key: "spuelen_tischdienst", label: "Spülen und Tischdienst" },
   { key: "grillen", label: "Grillen" },
+  { key: "einkauf_getraenke", label: "Einkauf und Getränke" },
   { key: "kinderbetreuung", label: "Kinderbetreuung" },
   { key: "kinderprogramm", label: "Kinderprogramm" },
   { key: "spiele_sport", label: "Spiele und Sport" },
   { key: "musik", label: "Musik" },
   { key: "technik", label: "Technik" },
+  { key: "fotos_videos", label: "Fotos und Videos" },
+  { key: "begruessung_schluessel", label: "Begrüßung und Schlüssel" },
   { key: "aufbau_abbau", label: "Aufbau und Abbau" },
+  { key: "sauberkeit_muell", label: "Sauberkeit und Müll" },
   { key: "erste_hilfe", label: "Erste Hilfe (Arzt, Arzthelferin, Pflegekraft)" },
   { key: "egal", label: "Egal, teilt mich ein" },
 ] as const;
@@ -58,12 +63,16 @@ export const HELP_AREA_SHORT: Record<HelpAreaKey, string> = {
   kueche: "Küche",
   spuelen_tischdienst: "Spülen, Tische",
   grillen: "Grillen",
+  einkauf_getraenke: "Einkauf, Getränke",
   kinderbetreuung: "Kinder betreuen",
   kinderprogramm: "Kinder\u00ADprogramm",
   spiele_sport: "Spiele, Sport",
   musik: "Musik",
   technik: "Technik",
+  fotos_videos: "Fotos, Videos",
+  begruessung_schluessel: "Empfang, Schlüssel",
   aufbau_abbau: "Auf- und Abbau",
+  sauberkeit_muell: "Sauberkeit, Müll",
   erste_hilfe: "Erste Hilfe",
   egal: "Egal",
 };

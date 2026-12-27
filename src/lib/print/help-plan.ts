@@ -73,9 +73,9 @@ export function helpPlanHtml(eventTitle: string, people: HelpPerson[], today: st
     thead { display: table-header-group; }
     tr { break-inside: avoid; }
     th, td { border: 1px solid #ccc; padding: 3px 4px; text-align: center; }
-    th { font-size: 10px; background: #f0f0f0; }
+    th { font-size: 9px; padding: 3px 2px; background: #f0f0f0; }
     td { font-size: 13px; }
-    td.name, th.name { text-align: left; width: 24%; font-size: 11px; }
+    td.name, th.name { text-align: left; width: 20%; font-size: 11px; }
     td.on { background: #1a1a1a; color: #fff; font-weight: bold; }
     .note { margin: 6px 0; }
     @media print { body { padding: 0; } }

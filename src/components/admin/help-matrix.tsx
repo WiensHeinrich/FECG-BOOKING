@@ -165,7 +165,7 @@ export function HelpMatrix({
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 top-0 z-20 min-w-36 border-b border-r bg-card px-3 py-2 text-left font-medium sm:min-w-56"
+                className="sticky left-0 top-0 z-20 min-w-36 border-b border-r bg-card px-3 py-2 text-left font-medium sm:min-w-48"
               >
                 Person
               </th>
@@ -177,7 +177,7 @@ export function HelpMatrix({
                     scope="col"
                     title={`${a.label}: ${t?.wishes} möchten helfen, ${t?.assigned} eingeteilt`}
                     className={cn(
-                      "sticky top-0 z-10 min-w-[4.6rem] border-b bg-card px-1 py-2 text-center align-bottom text-xs font-medium leading-tight",
+                      "sticky top-0 z-10 min-w-[3.8rem] border-b bg-card px-0.5 py-2 text-center align-bottom text-xs font-medium leading-tight",
                       area === a.key && "bg-accent"
                     )}
                   >
