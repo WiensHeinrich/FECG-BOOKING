@@ -9,11 +9,11 @@ export const HOUSE_HINTS = [
   "Geschirr, Besteck, Kaffeemaschine und Wasserkocher sind da. Fehlt etwas, sagt uns gleich Bescheid.",
   "Herd und Küchengeräte nach dem Benutzen ausschalten, nichts unbeaufsichtigt lassen.",
   "Auf Terrasse und Balkon darf nur elektrisch gegrillt werden. Für alle gibt es den überdachten Grillplatz.",
+  "Müll bitte trennen und zur zentralen Müllstation bringen. Dort gibt es Behälter für alle Müllsorten.",
   "In allen Gebäuden ist das Rauchen nicht gestattet.",
 ];
 
 export const SITE_HINTS = [
-  "Nachtruhe ist ab 22 Uhr. Bitte seid dann auch draußen und auf der Terrasse leise.",
   "Das Feriendorf ist autofrei. Autos bleiben auf dem Parkplatz.",
   "Toaster, Federball und Gesellschaftsspiele könnt ihr an der Rezeption ausleihen, Bälle gegen Pfand.",
   "Waschmaschine und Trockner stehen im Haupthaus, Waschmünzen gibt es an der Rezeption.",
@@ -25,7 +25,7 @@ export const DEPARTURE_CHECKLIST = [
   "Bettwäsche abgezogen und zu den Wäschecontainern an der Schwarzwaldstube gebracht",
   "Geschirr gespült und eingeräumt",
   "Kühlschrank leer und sauber",
-  "Müll entsorgt, Mülleimer leer",
+  "Müll getrennt zur Müllstation gebracht, Mülleimer leer",
   "Räume ordentlich hinterlassen",
   "Schränke, Bad und unter den Betten nach vergessenen Sachen geschaut",
   "Herd, Geräte und Licht aus, Fenster und Türen zu",

@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     contactName: text("contactName"),
     contactPhone: text("contactPhone"),
     wifiPassword: text("wifiPassword"),
+    quietTime: text("quietTime"),
   });
   return new NextResponse(html, {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },

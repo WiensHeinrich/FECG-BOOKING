@@ -21,6 +21,8 @@ export interface HandoverDetails {
   contactName: string;
   contactPhone: string;
   wifiPassword: string;
+  /** Beginn der Nachtruhe, zum Beispiel "22 Uhr". Leer = Linie zum Ausfüllen */
+  quietTime: string;
 }
 
 const TITLES: Record<HandoverKind, string> = {
@@ -53,6 +55,10 @@ function head(event: Event, title: string) {
 function infoPages(event: Event, r: OccupancyReservation, d: HandoverDetails) {
   const families = familiesOf(r);
   const split = families.length > 1;
+  // Nur eine Zahl eingetragen (22 oder 22:30): "Uhr" ergänzen
+  const quiet = d.quietTime === "" || /^\d{1,2}([:.]\d{2})?$/.test(d.quietTime)
+    ? `${orLine(d.quietTime, "14mm")} Uhr`
+    : esc(d.quietTime);
   return `<article class="page">
     ${head(event, "Eure Mappe zur Anreise")}
     <div class="hero">
@@ -96,7 +102,7 @@ function infoPages(event: Event, r: OccupancyReservation, d: HandoverDetails) {
       </section>
       <section>
         <h2>Auf dem Gelände</h2>
-        <ul class="hints">${SITE_HINTS.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+        <ul class="hints"><li>Nachtruhe ist ab ${quiet}. Bitte seid dann auch draußen und auf der Terrasse leise.</li>${SITE_HINTS.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
       </section>
     </div>
     <div class="notice"><strong>Etwas ist kaputt oder passt nicht?</strong><br>Schaut euch nach der Ankunft kurz im Haus um und meldet es bitte gleich der Freizeitleitung, auch Kleinigkeiten. Das gilt auch, wenn ein Schlüssel verloren geht.</div>

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import type { HandoverDetails, HandoverKind } from "@/lib/print/handover";
 
 const STORAGE_KEY = "uebergabe-angaben";
-const EMPTY: HandoverDetails = { contactName: "", contactPhone: "", wifiPassword: "" };
+const EMPTY: HandoverDetails = { contactName: "", contactPhone: "", wifiPassword: "", quietTime: "" };
 
 /** Zuletzt eingetragene Angaben, sie bleiben nur auf diesem Gerät gespeichert */
 function readDetails(): HandoverDetails | null {
@@ -62,6 +62,7 @@ export function HandoverPanel({ defaultPhone, houseCount }: { defaultPhone: stri
     { name: "contactName", label: "Ansprechpartner vor Ort", placeholder: "Vor- und Nachname" },
     { name: "contactPhone", label: "Telefon vor Ort", placeholder: "Handynummer" },
     { name: "wifiPassword", label: "WLAN-Passwort", placeholder: "vom Feriendorf" },
+    { name: "quietTime", label: "Nachtruhe ab", placeholder: "zum Beispiel 22 Uhr" },
   ];
 
   return (
@@ -71,7 +72,7 @@ export function HandoverPanel({ defaultPhone, houseCount }: { defaultPhone: stri
         Diese Angaben stehen in den Mappen. Was leer bleibt, wird als Linie zum Ausfüllen gedruckt.
         Sie werden nur auf diesem Gerät gemerkt.
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {fields.map((f) => (
           <div key={f.name} className="space-y-1.5">
             <Label htmlFor={`uebergabe-${f.name}`}>{f.label}</Label>
