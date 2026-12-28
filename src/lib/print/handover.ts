@@ -53,7 +53,6 @@ function head(event: Event, title: string) {
 function infoPages(event: Event, r: OccupancyReservation, d: HandoverDetails) {
   const families = familiesOf(r);
   const split = families.length > 1;
-  const features = r.house.house_type.features ?? [];
   return `<article class="page">
     ${head(event, "Eure Mappe zur Anreise")}
     <div class="hero">
@@ -83,7 +82,7 @@ function infoPages(event: Event, r: OccupancyReservation, d: HandoverDetails) {
       <div><small>WLAN</small><strong>Passwort</strong><br>${orLine(d.wifiPassword, "100%")}</div>
     </div>
   </article>
-  <article class="page">
+  <article class="page info">
     ${head(event, `${houseLabel(r.house)} · Gut zu wissen`)}
     <div class="sos">
       <div><strong>Notfall: 112</strong><br>Feuerwehr und Rettungsdienst</div>
@@ -93,15 +92,14 @@ function infoPages(event: Event, r: OccupancyReservation, d: HandoverDetails) {
     <div class="cols">
       <section>
         <h2>In eurer Unterkunft</h2>
-        ${features.length > 0 ? `<p class="features">${features.map(keep).join(" · ")}</p>` : ""}
         <ul class="hints">${HOUSE_HINTS.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
       </section>
       <section>
         <h2>Auf dem Gelände</h2>
         <ul class="hints">${SITE_HINTS.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
-        <div class="notice"><strong>Etwas ist kaputt oder passt nicht?</strong><br>Schaut euch nach der Ankunft kurz im Haus um und meldet es bitte gleich der Freizeitleitung, auch Kleinigkeiten. Das gilt auch, wenn ein Schlüssel verloren geht.</div>
       </section>
     </div>
+    <div class="notice"><strong>Etwas ist kaputt oder passt nicht?</strong><br>Schaut euch nach der Ankunft kurz im Haus um und meldet es bitte gleich der Freizeitleitung, auch Kleinigkeiten. Das gilt auch, wenn ein Schlüssel verloren geht.</div>
     <section class="departure">
       <h2>Eure Checkliste für die Abreise</h2>
       <p>${keep(longDay(event.end_date))}, ${keep(DEPARTURE_TIME_LONG)}. Eine Person aus eurem Haus kommt dann zur Schlüsselrückgabe.</p>
@@ -216,20 +214,17 @@ export function handoverHtml(
     .sos { display: grid; grid-template-columns: 1fr 1.6fr 1.3fr; gap: 5mm; border: .6mm solid #c8321e; border-radius: 3mm; padding: 4mm; font-size: 10pt; margin-bottom: 6mm; }
     .sos strong { color: #a8281c; }
     .sos > div:first-child strong { font-size: 14pt; }
-    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin-bottom: 6mm; }
-    .cols p { margin-bottom: 3mm; }
-    .cols section h2:not(:first-child) { margin-top: 5mm; }
-    .features { background: #eef5f2; border-radius: 2mm; padding: 3mm; font-size: 10pt; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
     .hints li { padding-left: 4.5mm; position: relative; margin-bottom: 1.8mm; }
     .hints li::before { content: ""; position: absolute; left: 0; top: 2mm; width: 1.8mm; height: 1.8mm; border-radius: 50%; background: #00ADD6; }
-    .departure { background: #eef5f2; border-radius: 3mm; padding: 5mm; }
-    .departure ul { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6mm 7mm; margin-top: 3mm; }
-    .departure li { display: flex; gap: 2.5mm; align-items: flex-start; }
+    .departure { background: #eef5f2; border-radius: 3mm; padding: 5mm; margin-top: 5mm; }
+    .departure ul { columns: 2; column-gap: 7mm; margin-top: 3mm; }
+    .departure li { display: flex; gap: 2.5mm; align-items: flex-start; break-inside: avoid; padding-bottom: 2.4mm; }
     .departure .box { margin-top: .6mm; background: #fff; }
-    .verse { text-align: center; margin-top: 7mm; font-style: italic; }
+    .verse { text-align: center; margin-top: 6mm; font-style: italic; }
     .verse span { display: block; font-style: normal; font-size: 9pt; color: #4b5a54; }
     footer { position: absolute; bottom: 9mm; left: 13mm; right: 13mm; text-align: center; font-size: 9pt; color: #4b5a54; }
-    .protocol { font-size: 10.5pt; }
+    .info, .protocol { font-size: 10.5pt; }
     .protocol h1 { font-size: 24pt; margin-bottom: 2mm; color: #006c87; }
     .protocol header { margin-bottom: 4mm; }
     .protocol section { border-top: .3mm solid #b9c4bf; padding-top: 3mm; margin-top: 3mm; }

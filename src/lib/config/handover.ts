@@ -13,6 +13,7 @@ export const HOUSE_HINTS = [
 ];
 
 export const SITE_HINTS = [
+  "Nachtruhe ist ab 22 Uhr. Bitte seid dann auch draußen und auf der Terrasse leise.",
   "Das Feriendorf ist autofrei. Autos bleiben auf dem Parkplatz.",
   "Toaster, Federball und Gesellschaftsspiele könnt ihr an der Rezeption ausleihen, Bälle gegen Pfand.",
   "Waschmaschine und Trockner stehen im Haupthaus, Waschmünzen gibt es an der Rezeption.",
