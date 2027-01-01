@@ -91,9 +91,12 @@ export function StaysPreview({
   availability,
   nights,
   splitPayment = false,
+  hideAvailability = false,
 }: {
   houseTypes: HouseType[];
   availability: Availability[] | null;
+  /** Anmeldung noch nicht offen: Belegung nicht zeigen */
+  hideAvailability?: boolean;
   nights: number;
   splitPayment?: boolean;
 }) {
@@ -123,6 +126,7 @@ export function StaysPreview({
             availableCount={
               availability ? (availability.find((a) => a.house_type_id === ht.id)?.available_count ?? 0) : null
             }
+            hideAvailability={hideAvailability}
             nights={nights}
             selectHref={`/anmeldung?unterkunft=${encodeURIComponent(ht.slug)}`}
             detailsHref="/unterkuenfte"

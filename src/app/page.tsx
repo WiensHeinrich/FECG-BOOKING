@@ -1,5 +1,6 @@
 import { getActiveEvent } from "@/lib/queries/events";
 import { getAvailability, getHouseTypes } from "@/lib/queries/houses";
+import { hiddenAvailabilityNote } from "@/lib/utils/registration";
 import { getNights } from "@/lib/utils/pricing";
 import { ARRIVAL_TIME, DEPARTURE_TIME } from "@/lib/config/stay-times";
 import {
@@ -27,16 +28,18 @@ export default async function HomePage() {
     );
   }
 
+  // Vor dem Start der Anmeldung wird die Belegung gar nicht erst geladen
+  const hideAvailability = hiddenAvailabilityNote(event) !== null;
   const [houseTypes, availability] = await Promise.all([
     getHouseTypes(event.id),
-    getAvailability(event.id).catch(() => null),
+    hideAvailability ? null : getAvailability(event.id).catch(() => null),
   ]);
   const nights = getNights(event.start_date, event.end_date);
 
   return (
     <div>
       <Hero event={event} nights={nights} />
-      <StaysPreview houseTypes={houseTypes} availability={availability} nights={nights} splitPayment={event.split_payment_enabled === true} />
+      <StaysPreview houseTypes={houseTypes} availability={availability} nights={nights} splitPayment={event.split_payment_enabled === true} hideAvailability={hideAvailability} />
       <Experiences />
       <Verse />
       <Prepared arrival={ARRIVAL_TIME} departure={DEPARTURE_TIME} />

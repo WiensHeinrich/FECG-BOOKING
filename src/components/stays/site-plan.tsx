@@ -44,6 +44,8 @@ interface SitePlanProps {
    * null bedeutet nur die Unterkunftsart (oder Warteliste).
    */
   onBook?: (houseType: HouseType, house: HouseStatus | null) => void;
+  /** Anmeldung nicht offen: keine Belegung, kein Buchen-Knopf, dafür dieser Hinweis */
+  hiddenNote?: string | null;
 }
 
 export function SitePlan({
@@ -53,6 +55,7 @@ export function SitePlan({
   nights,
   maxExtraBeds,
   onBook,
+  hiddenNote = null,
 }: SitePlanProps) {
   /** über die Farbliste hervorgehobene Art, alle anderen Häuser werden blass */
   const [filterGroup, setFilterGroup] = useState<GroupKey | null>(null);
@@ -127,8 +130,8 @@ export function SitePlan({
 
   const spotHouse = spot ? houseOf(spot) : null;
   const spotTaken = spot ? isTaken(spot) === true : false;
-  const calloutNote = !spot
-    ? null
+  const calloutNote = !spot || hiddenNote
+    ? (hiddenNote ?? null)
     : !houseStatus
       ? "Ihr bucht eine Unterkunft dieser Art. Ein Anspruch auf genau dieses Haus besteht nicht, die Nummer wird automatisch vergeben."
       : spotHouse
@@ -355,7 +358,7 @@ export function SitePlan({
                         </p>
                       )}
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        {onBook ? (
+                        {hiddenNote ? null : onBook ? (
                           <button
                             type="button"
                             className="btn-primary min-h-0 px-[13px] py-[7px] text-[15px]"
@@ -392,7 +395,8 @@ export function SitePlan({
               </div>
               {calloutNote && (
                 <p className="mt-2.5 text-[13px] leading-[1.45] text-muted-foreground">
-                  <strong className="font-semibold text-foreground">Wichtig:</strong> {calloutNote}
+                  {!hiddenNote && <strong className="font-semibold text-foreground">Wichtig: </strong>}
+                  {calloutNote}
                 </p>
               )}
             </div>

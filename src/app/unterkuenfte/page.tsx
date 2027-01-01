@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { CoverImage } from "@/components/site/cover-image";
 import { getActiveEvent } from "@/lib/queries/events";
 import { getAvailability, getHouseStatus, getHouseTypes } from "@/lib/queries/houses";
+import { hiddenAvailabilityNote } from "@/lib/utils/registration";
 import { getNights, ratesFromEvent } from "@/lib/utils/pricing";
 import { PageHead } from "@/components/site/section";
 import { StayComparison } from "@/components/stays/stay-comparison";
@@ -25,10 +26,12 @@ export default async function UnterkuenftePage() {
     );
   }
 
+  // Vor dem Start der Anmeldung wird die Belegung gar nicht erst geladen
+  const hiddenNote = hiddenAvailabilityNote(event);
   const [houseTypes, availability, houseStatus] = await Promise.all([
     getHouseTypes(event.id),
-    getAvailability(event.id).catch(() => null),
-    getHouseStatus(event.id).catch(() => null),
+    hiddenNote ? null : getAvailability(event.id).catch(() => null),
+    hiddenNote ? null : getHouseStatus(event.id).catch(() => null),
   ]);
   const nights = getNights(event.start_date, event.end_date);
   const rates = ratesFromEvent(event);
@@ -69,6 +72,7 @@ export default async function UnterkuenftePage() {
           rates={rates}
           nights={nights}
           splitPayment={event.split_payment_enabled === true}
+          hiddenNote={hiddenNote}
         />
       </section>
 
@@ -76,7 +80,9 @@ export default async function UnterkuenftePage() {
         <p className="kicker mb-[9px]">Lageplan</p>
         <h2 className="display-2 mb-[9px]">Wo liegt welches Haus?</h2>
         <p className="mb-[22px] max-w-[62ch] text-muted-foreground">
-          {houseStatus
+          {hiddenNote
+            ? "Tippt ein Haus im Plan an: Ihr seht sofort, welche Unterkunft es ist. So könnt ihr euch schon überlegen, wo ihr gerne wohnen möchtet."
+            : houseStatus
             ? "Tippt ein Haus im Plan an: Ihr seht sofort, welche Unterkunft es ist, und könnt genau dieses Haus buchen. So können auch befreundete Familien nebeneinander wohnen. Graue Häuser sind schon vergeben."
             : "Tippt ein Haus im Plan an: Ihr seht sofort, welche Unterkunft es ist, und könnt sie direkt buchen."}{" "}
           Über die Farben unter dem Plan lassen sich alle Häuser einer Art hervorheben.
@@ -90,6 +96,7 @@ export default async function UnterkuenftePage() {
           houseStatus={houseStatus}
           nights={nights}
           maxExtraBeds={rates.maxExtraBeds}
+          hiddenNote={hiddenNote}
         />
       </section>
     </div>

@@ -33,7 +33,8 @@ export function RegistrationNotice({ startsAt }: RegistrationNoticeProps) {
       setStarted(true);
       // Geht die Uhr des Geräts vor, ist die Anmeldung auf dem Server noch zu. Deshalb wird wiederholt
       // nachgefragt, bis der Server sie öffnet und dieser Hinweis nicht mehr ausgeliefert wird.
-      if (pathname !== "/anmeldung" || refreshes >= MAX_REFRESHES) {
+      // Auf /unterkuenfte erscheint dadurch von selbst, welche Häuser frei sind.
+      if (!["/anmeldung", "/unterkuenfte"].includes(pathname) || refreshes >= MAX_REFRESHES) {
         clearInterval(timer);
         return;
       }

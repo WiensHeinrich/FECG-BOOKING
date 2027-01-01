@@ -26,6 +26,8 @@ interface StayComparisonProps {
   selectHref?: (houseType: HouseType) => string;
   /** Getrennt zahlen ist freigeschaltet */
   splitPayment?: boolean;
+  /** Anmeldung nicht offen: Belegung verbergen und diesen Hinweis zeigen */
+  hiddenNote?: string | null;
 }
 
 export function StayComparison({
@@ -39,6 +41,7 @@ export function StayComparison({
   showFilter = true,
   selectHref = (ht) => `/anmeldung?unterkunft=${encodeURIComponent(ht.slug)}`,
   splitPayment = false,
+  hiddenNote = null,
 }: StayComparisonProps) {
   const [persons, setPersons] = useState<number | "all">("all");
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -118,7 +121,13 @@ export function StayComparison({
         </ShareHint>
       )}
 
-      {!availability && (
+      {hiddenNote && (
+        <p className="mb-4 rounded-lg bg-sage px-4 py-3 text-[15px] text-foreground" data-hidden-availability="">
+          {hiddenNote}
+        </p>
+      )}
+
+      {!availability && !hiddenNote && (
         <p className="mb-4 rounded-lg bg-sage px-4 py-3 text-[15px] text-foreground">
           Die Verfügbarkeit ist gerade nicht abrufbar. Ihr könnt trotzdem vergleichen, die
           Anmeldung prüft die Verfügbarkeit beim Absenden.
@@ -137,6 +146,7 @@ export function StayComparison({
               key={ht.id}
               houseType={ht}
               availableCount={availableFor(ht.id)}
+              hideAvailability={hiddenNote !== null}
               nights={nights}
               selected={selectedId === ht.id}
               onSelect={onSelect ? () => onSelect(ht) : undefined}

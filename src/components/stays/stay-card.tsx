@@ -13,6 +13,8 @@ import { nightsLabel } from "@/lib/utils/stay";
 interface StayCardProps {
   houseType: HouseType;
   availableCount: number | null;
+  /** Anmeldung noch nicht offen: nichts zur Belegung zeigen */
+  hideAvailability?: boolean;
   nights: number;
   selected?: boolean;
   /** Auswahl per Button (Anmeldung) */
@@ -29,6 +31,7 @@ interface StayCardProps {
 export function StayCard({
   houseType,
   availableCount,
+  hideAvailability = false,
   nights,
   selected = false,
   onSelect,
@@ -68,7 +71,7 @@ export function StayCard({
         {state !== "unknown" && availableCount !== null && (
           <AvailabilityBadge free={Math.max(availableCount, 0)} total={houseType.total_quantity} />
         )}
-        {state === "unknown" && (
+        {state === "unknown" && !hideAvailability && (
           <span className="normal-case tracking-normal">Verfügbarkeit gerade nicht abrufbar</span>
         )}
       </div>
